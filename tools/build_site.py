@@ -3,19 +3,25 @@
 
     python3 tools/build_site.py --version v1.2.0 --repo owner/claude-pint [--out _site]
 
-Writes OUT/index.html plus a preview image per style. Download links point at
-the assets of that release, which the release workflow uploads.
+Writes OUT/index.html and OUT/pint.gif (the pint draining, shown after the
+tagline). Download links point at the assets of that release, which the
+release workflow uploads.
 """
 import argparse
 import html
 import json
 import os
 import string
+from multiprocessing import Pool
 
+import gif
 import render_icons
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 KOFI_PLACEHOLDER = "your-kofi-username"
+PAGE_BACKGROUND = (0x1d, 0x1a, 0x17)  # --bg in site/index.html
+# Drawn at 3x and shown at 1x, so it stays sharp on high-resolution screens.
+GIF_SCALE = 3
 
 
 def download_links(downloads, release_url):
@@ -26,19 +32,17 @@ def download_links(downloads, release_url):
     )
 
 
-def style_rows(styles):
-    return "\n".join(
-        f'    <div class="style"><img src="styles/{s["id"]}.png" alt="{html.escape(s["name"])} going down">'
-        f'<div><strong>{html.escape(s["name"])}</strong><p>{html.escape(s["description"])}</p></div></div>'
-        for s in styles
-    )
+def style_names(styles):
+    return "\n".join(f"    <li>{html.escape(s['name'])}</li>" for s in styles)
 
 
-def render_style_previews(styles, out):
-    os.makedirs(os.path.join(out, "styles"), exist_ok=True)
-    for s in styles:
-        render_icons.preview(os.path.join(out, "styles", s["id"] + ".png"), [s["id"]],
-                             themes=("dark",), levels=(100, 60, 25, 0))
+def render_pint_gif(path):
+    """Full pint (held), draining in 2% steps, then empty (held), looping."""
+    timeline = [(1.0, 120)] + [(pct / 100, 6) for pct in range(98, 0, -2)] + [(0.0, 150)]
+    with Pool() as pool:
+        icons = pool.starmap(render_icons.render, [("pint", level, "dark", GIF_SCALE) for level, _ in timeline])
+    frames = [(gif.flatten(icon, PAGE_BACKGROUND), delay) for icon, (_, delay) in zip(icons, timeline)]
+    gif.write_gif(path, frames)
 
 
 def main():
@@ -56,13 +60,16 @@ def main():
     if manifest["kofi"] == KOFI_PLACEHOLDER:
         print(f"warning: set your Ko-fi username in manifest.json (it is still {KOFI_PLACEHOLDER!r})")
 
+    pint = render_icons.STYLES["pint"]
     repo_url = f"https://github.com/{args.repo}"
     page = template.substitute(
         name=html.escape(manifest["name"]),
         tagline=html.escape(manifest["tagline"]),
+        gif_width=pint.W,
+        gif_height=pint.H,
         version=html.escape(args.version),
         downloads=download_links(manifest["downloads"], f"{repo_url}/releases/download/{args.version}"),
-        styles=style_rows(manifest["styles"]),
+        styles=style_names(manifest["styles"]),
         kofi_url=f"https://ko-fi.com/{manifest['kofi']}",
         repo_url=repo_url,
         releases_url=f"{repo_url}/releases",
@@ -71,7 +78,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "index.html"), "w") as f:
         f.write(page)
-    render_style_previews(manifest["styles"], args.out)
+    render_pint_gif(os.path.join(args.out, "pint.gif"))
     print("website written to", os.path.relpath(args.out, ROOT))
 
 

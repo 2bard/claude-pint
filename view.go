@@ -17,6 +17,7 @@ type view struct {
 	Status  string // first menu line
 	Reset   string // when the window resets; empty when not in a window
 	Low     string // low-limit warning; empty when not low
+	Account string // the account the numbers are for; empty if unknown
 	Updated string // when Claude Code last reported; empty with no data
 }
 
@@ -40,6 +41,9 @@ func buildView(u *Usage, style Style, showPercent bool, now time.Time) view {
 	}
 	if showPercent {
 		v.Title = fmt.Sprintf("%d%%", left)
+	}
+	if u.Account != "" {
+		v.Account = "Account: " + u.Account
 	}
 
 	if !inWindow {

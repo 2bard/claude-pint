@@ -18,9 +18,9 @@ type tray struct {
 	prefsPath string
 	cachePath string
 
-	status, reset, low, updated *systray.MenuItem
-	styleItems                  map[string]*systray.MenuItem
-	showPercent, quit           *systray.MenuItem
+	status, reset, low, account, updated *systray.MenuItem
+	styleItems                           map[string]*systray.MenuItem
+	showPercent, quit                    *systray.MenuItem
 }
 
 func runTray() {
@@ -36,6 +36,7 @@ func (t *tray) buildMenu() {
 	t.status = disabledItem()
 	t.reset = disabledItem()
 	t.low = disabledItem()
+	t.account = disabledItem()
 	t.updated = disabledItem()
 	systray.AddSeparator()
 
@@ -117,6 +118,7 @@ func (t *tray) update() {
 	setLine(t.status, v.Status)
 	setLine(t.reset, v.Reset)
 	setLine(t.low, v.Low)
+	setLine(t.account, v.Account)
 	setLine(t.updated, v.Updated)
 	for id, item := range t.styleItems {
 		setChecked(item, id == style.ID)

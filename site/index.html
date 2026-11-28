@@ -20,6 +20,8 @@
     h1 { font-size: 2.4rem; margin: 0 0 4px; }
     h2 { margin-top: 48px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
     .tagline { color: var(--muted); font-size: 1.15rem; margin: 0; }
+    /* Drawn at 3x, shown small, so it stays sharp. */
+    .tagline img { height: 1.8em; width: auto; vertical-align: middle; margin-left: 6px; }
     .version { color: var(--amber); font-weight: 600; }
     .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .downloads a {
@@ -29,10 +31,8 @@
     .downloads a:hover { border-color: var(--amber); }
     .downloads strong { display: block; font-size: 1.1rem; }
     .downloads span { color: var(--muted); font-size: 0.9rem; }
-    .styles { display: grid; gap: 16px; }
-    .style { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-    .style img { max-width: 100%; border-radius: 8px; image-rendering: pixelated; }
-    .style p { margin: 0; color: var(--muted); }
+    .styles { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
+    .styles li { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; }
     code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; overflow-wrap: anywhere; }
     a { color: var(--amber); }
     ol li { margin-bottom: 8px; }
@@ -48,7 +48,7 @@
 <body>
 <main>
   <h1>$name</h1>
-  <p class="tagline">$tagline</p>
+  <p class="tagline">$tagline <img src="pint.gif" width="$gif_width" height="$gif_height" alt="A pint going down"></p>
 
   <h2>Download <span class="version">$version</span></h2>
   <div class="downloads">
@@ -75,9 +75,9 @@ $downloads
 
   <h2>Styles</h2>
   <p>Pick one from the icon's <em>Style</em> menu.</p>
-  <div class="styles">
+  <ul class="styles">
 $styles
-  </div>
+  </ul>
 
   <footer>
     <p><strong>Pay for my hosting!</strong> Buy me a ko-fi.<br>

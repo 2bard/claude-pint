@@ -17,8 +17,13 @@ func TestBuildViewInWindow(t *testing.T) {
 	u := &Usage{
 		FiveHour:  &Limit{UsedPercentage: 23.5, ResetsAt: now.Add(2*time.Hour + 5*time.Minute).Unix()},
 		UpdatedAt: now.Unix(),
+		Account:   "me@example.com",
 	}
 	v := buildView(u, styleByID("pint"), false, now)
+
+	if v.Account != "Account: me@example.com" {
+		t.Errorf("Account = %q", v.Account)
+	}
 
 	if v.Level != 77 {
 		t.Errorf("Level = %d, want 77", v.Level)
@@ -53,7 +58,7 @@ func TestBuildViewAfterReset(t *testing.T) {
 	u := &Usage{FiveHour: &Limit{UsedPercentage: 92, ResetsAt: now.Add(-time.Minute).Unix()}}
 	v := buildView(u, styleByID("tea"), false, now)
 
-	if v.Level != 100 || v.Reset != "" || v.Low != "" {
+	if v.Level != 100 || v.Reset != "" || v.Low != "" || v.Account != "" {
 		t.Errorf("got %+v, want a full, fresh view", v)
 	}
 	if !strings.HasPrefix(v.Status, "Fresh brew") {

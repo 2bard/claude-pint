@@ -18,12 +18,13 @@ type Limit struct {
 	ResetsAt       int64   `json:"resets_at"` // Unix seconds
 }
 
-// Usage is Claude Code's rate_limits, plus when we last saw them. It is also
-// the format of the cache file.
+// Usage is Claude Code's rate_limits, plus when we last saw them and for which
+// account. It is also the format of the cache file.
 type Usage struct {
 	FiveHour  *Limit `json:"five_hour,omitempty"`
 	SevenDay  *Limit `json:"seven_day,omitempty"`
-	UpdatedAt int64  `json:"updated_at"` // Unix seconds
+	UpdatedAt int64  `json:"updated_at"`        // Unix seconds
+	Account   string `json:"account,omitempty"` // e.g. the account's email address
 }
 
 // FiveHourLeft returns the whole percentage of the 5-hour limit left, and
@@ -50,6 +51,40 @@ func claudeDir() string {
 // cachePath is where the status line command leaves the latest usage.
 func cachePath() string {
 	return filepath.Join(claudeDir(), "usage-cache.json")
+}
+
+// claudeAccountFile is where Claude Code records the logged-in account:
+// .claude.json in the home directory, or in CLAUDE_CONFIG_DIR when that is set.
+// (The status line JSON doesn't say which account it's for.)
+func claudeAccountFile() string {
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return filepath.Join(dir, ".claude.json")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".claude.json")
+}
+
+// claudeAccount names the account recorded in Claude Code's .claude.json: its
+// email address, or its display name if there's no email. It returns "" if it
+// can't tell.
+func claudeAccount(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var config struct {
+		OAuthAccount struct {
+			EmailAddress string `json:"emailAddress"`
+			DisplayName  string `json:"displayName"`
+		} `json:"oauthAccount"`
+	}
+	if json.Unmarshal(data, &config) != nil {
+		return ""
+	}
+	if config.OAuthAccount.EmailAddress != "" {
+		return config.OAuthAccount.EmailAddress
+	}
+	return config.OAuthAccount.DisplayName
 }
 
 // loadUsage reads the cache. It returns nil, nil when there is no cache yet.
@@ -93,9 +128,9 @@ type statusLineInput struct {
 }
 
 // runStatusLine is Claude Code's status line command: it caches the rate
-// limits from the JSON on stdin and prints a short status such as
-// "Opus 5.5 · 5h: 77% left".
-func runStatusLine(in io.Reader, out io.Writer, cache string, now time.Time) error {
+// limits from the JSON on stdin, with the session's account, and prints a
+// short status such as "Opus 5.5 · 5h: 77% left".
+func runStatusLine(in io.Reader, out io.Writer, cache, account string, now time.Time) error {
 	var input statusLineInput
 	if err := json.NewDecoder(in).Decode(&input); err != nil {
 		return fmt.Errorf("reading status line input: %w", err)
@@ -105,6 +140,7 @@ func runStatusLine(in io.Reader, out io.Writer, cache string, now time.Time) err
 	if input.RateLimits != nil {
 		usage := *input.RateLimits
 		usage.UpdatedAt = now.Unix()
+		usage.Account = account
 		if err := saveUsage(cache, usage); err != nil {
 			return err
 		}

@@ -41,7 +41,9 @@ Claude Code ──JSON──▶ claude-pint statusline ──writes──▶ ~/.
 ```
 
 - `claude-pint statusline` reads Claude Code's JSON from stdin, saves the rate
-  limits to the cache, and prints a short status line (`Opus · 5h: 77% left`).
+  limits to the cache with the logged-in account (from Claude Code's
+  `~/.claude.json`, since the status line JSON doesn't say), and prints a short
+  status line (`Opus · 5h: 77% left`). The tray menu shows that account.
 - `claude-pint` with no arguments runs the tray app. It re-reads the cache
   every 15 seconds and shows the icon for the percentage left.
 - `claude-pint setup` adds the `statusLine` entry to `~/.claude/settings.json`,

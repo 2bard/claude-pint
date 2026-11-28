@@ -40,7 +40,7 @@ func TestRunStatusLineCachesUsage(t *testing.T) {
 	input := `{"model":{"display_name":"Opus"},"rate_limits":{"five_hour":{"used_percentage":40,"resets_at":1800003600}}}`
 	var out strings.Builder
 
-	if err := runStatusLine(strings.NewReader(input), &out, cache, now); err != nil {
+	if err := runStatusLine(strings.NewReader(input), &out, cache, "me@example.com", now); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := out.String(), "Opus · 5h: 60% left\n"; got != want {
@@ -50,7 +50,7 @@ func TestRunStatusLineCachesUsage(t *testing.T) {
 	if err != nil || u == nil {
 		t.Fatalf("loadUsage: %v, %v", u, err)
 	}
-	if u.FiveHour.UsedPercentage != 40 || u.UpdatedAt != now.Unix() {
+	if u.FiveHour.UsedPercentage != 40 || u.UpdatedAt != now.Unix() || u.Account != "me@example.com" {
 		t.Errorf("cached %+v, %+v", u, u.FiveHour)
 	}
 }
@@ -59,7 +59,7 @@ func TestRunStatusLineWithoutRateLimits(t *testing.T) {
 	cache := filepath.Join(t.TempDir(), "usage-cache.json")
 	var out strings.Builder
 
-	if err := runStatusLine(strings.NewReader(`{"model":{"display_name":"Opus"}}`), &out, cache, now); err != nil {
+	if err := runStatusLine(strings.NewReader(`{"model":{"display_name":"Opus"}}`), &out, cache, "", now); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != "Opus\n" {
@@ -71,7 +71,7 @@ func TestRunStatusLineWithoutRateLimits(t *testing.T) {
 }
 
 func TestRunStatusLineRejectsBadInput(t *testing.T) {
-	err := runStatusLine(strings.NewReader("not json"), &strings.Builder{}, filepath.Join(t.TempDir(), "c.json"), now)
+	err := runStatusLine(strings.NewReader("not json"), &strings.Builder{}, filepath.Join(t.TempDir(), "c.json"), "", now)
 	if err == nil {
 		t.Error("expected an error")
 	}
@@ -81,5 +81,30 @@ func TestLoadUsageMissingFile(t *testing.T) {
 	u, err := loadUsage(filepath.Join(t.TempDir(), "missing.json"))
 	if u != nil || err != nil {
 		t.Errorf("got %v, %v; want nil, nil", u, err)
+	}
+}
+
+func TestClaudeAccount(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		os.WriteFile(path, []byte(content), 0o644)
+		return path
+	}
+	tests := []struct {
+		name, path, want string
+	}{
+		{"email preferred", write("a.json", `{"oauthAccount":{"emailAddress":"me@example.com","displayName":"Me"}}`), "me@example.com"},
+		{"display name fallback", write("b.json", `{"oauthAccount":{"displayName":"Me"}}`), "Me"},
+		{"not logged in", write("c.json", `{"theme":"dark"}`), ""},
+		{"damaged file", write("d.json", `{`), ""},
+		{"no file", filepath.Join(dir, "missing.json"), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := claudeAccount(tt.path); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

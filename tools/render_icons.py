@@ -494,19 +494,20 @@ STYLES = {
 
 # ---------------------------------------------------------------- output
 
-def render(style, level, theme):
-    """Rows of straight-alpha RGBA bytes."""
+def render(style, level, theme, scale=1):
+    """Rows of straight-alpha RGBA bytes, (W x H) * scale pixels. The shapes
+    are maths rather than pixels, so a bigger scale is sharper, not blockier."""
     s = STYLES[style]
     rows = []
     n = SS * SS
-    for j in range(s.H):
+    for j in range(s.H * scale):
         row = bytearray()
-        for i in range(s.W):
+        for i in range(s.W * scale):
             r = g = b = a = 0.0
             for sj in range(SS):
-                y = j + (sj + 0.5) / SS
+                y = (j + (sj + 0.5) / SS) / scale
                 for si in range(SS):
-                    pr, pg, pb, pa = s.sample(i + (si + 0.5) / SS, y, level, theme)
+                    pr, pg, pb, pa = s.sample((i + (si + 0.5) / SS) / scale, y, level, theme)
                     r += pr
                     g += pg
                     b += pb

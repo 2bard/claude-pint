@@ -34,7 +34,7 @@ func main() {
 	case "":
 		runTray()
 	case "statusline":
-		err = runStatusLine(os.Stdin, os.Stdout, cachePath(), time.Now())
+		err = runStatusLine(os.Stdin, os.Stdout, cachePath(), claudeAccount(claudeAccountFile()), time.Now())
 	case "setup":
 		err = runSetup()
 	case "version", "--version", "-v":
