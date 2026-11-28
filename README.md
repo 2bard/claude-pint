@@ -103,3 +103,8 @@ the Release workflow by hand from the Actions tab.
    tags*, add a tag rule `v*`. Releases deploy from their tag, and by default
    only the main branch may deploy.
 3. Put your Ko-fi username in `manifest.json` (`"kofi"`).
+
+## Licence
+
+[GPL-3.0](LICENSE): you can use, change and share this code, but if you
+distribute a modified version you must share its source under the same licence.
