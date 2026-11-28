@@ -12,9 +12,9 @@ Pick one from the menu's **Style** submenu (saved in `~/.config/claude-pint/styl
 |----------|------------|
 | `pint`   | Nonic pint of amber bitter with a cream head (default) |
 | `stout`  | Tulip pint of stout: near-black, ruby glow, thick creamy head |
-| `spirit` | Vodka on the rocks in a heavy tumbler, ice cubes riding the level down |
+| `spirit` | Bottle of vodka with a red cap; the label hides the level as it passes the middle |
 | `coffee` | Black coffee in a clear glass cup, steaming |
-| `tea`    | Mug of builder's tea with the tea bag tag over the side |
+| `tea`    | Mug of milky builder's tea |
 | `cig`    | Cigarette lying flat, burning down to the filter |
 | `herb`   | Cone-shaped herb with a card roach, burning down |
 

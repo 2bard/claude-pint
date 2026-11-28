@@ -62,12 +62,6 @@ def speck(x, y, scale, seed, density):
     return h / 0xFFFFFF < density
 
 
-def seg_dist(px, py, ax, ay, bx, by):
-    dx, dy = bx - ax, by - ay
-    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-    return math.hypot(px - ax - t * dx, py - ay - t * dy)
-
-
 def rounded_box(px, py, cx, cy, hw, hh, r, angle=0.0):
     """Signed distance to a rounded rectangle (negative inside)."""
     dx, dy = px - cx, py - cy
@@ -123,7 +117,9 @@ class Glass:
     bubbles = ()
     bubble = (1.0, 0.84, 0.50)
     shine = True
+    shine_from = None        # y where the highlight starts (default: just below the rim)
     handle = None            # (cx, cy, r_out, r_in)
+    by_volume = False        # level tracks volume rather than height
 
     @property
     def y_inner_bot(self):
@@ -167,7 +163,23 @@ class Glass:
         return ri <= d <= ro and x > self.cx + self.half_width(y) - 0.5
 
     def level_y(self, level):
-        return self.y_inner_bot - level * (self.y_inner_bot - self.y_full)
+        if not self.by_volume:
+            return self.y_inner_bot - level * (self.y_inner_bot - self.y_full)
+        if not hasattr(self, "_volume"):
+            # Cumulative volume of a round vessel from the bottom up.
+            step, ys, vol, total = 0.05, [], [], 0.0
+            y = self.y_inner_bot
+            while y > self.y_full:
+                total += max(self.half_width(y) - self.wall, 0) ** 2 * step
+                y -= step
+                ys.append(y)
+                vol.append(total)
+            self._volume = (ys, [v / total for v in vol])
+        ys, vol = self._volume
+        for y, v in zip(ys, vol):
+            if v >= level:
+                return y if level > 0 else self.y_inner_bot
+        return self.y_full
 
     def liquid_colour(self, t, theme):
         return mix(self.liquid_top, self.liquid_bot, t)
@@ -216,7 +228,8 @@ class Glass:
 
             if self.shine:
                 sx = self.cx - self.half_width(y) + self.wall + 1.3
-                if self.y_top + 3 < y < self.y_inner_bot - 2 and abs(x - sx) < 0.45:
+                start = self.shine_from if self.shine_from is not None else self.y_top + 3
+                if start < y < self.y_inner_bot - 2 and abs(x - sx) < 0.45:
                     px = over4(px, th["shine"])
         elif self.inside_outer(x, y) or self.in_handle(x, y):
             px = over4(px, th["outline"])
@@ -245,28 +258,41 @@ class Stout(Glass):
 
 
 class Spirit(Glass):
-    """Vodka on the rocks: a heavy-based tumbler, clear spirit and floating ice."""
-    profile = [(2.0, 8.6), (34.5, 7.8)]
-    y_top = 2.0
-    base, corner = 4.2, 1.2
-    y_full = 8.0
-    liquid_alpha = {"dark": 0.28, "light": 0.45}
+    """A bottle of vodka: clear spirit, red cap, and a label across the middle
+    that hides the level as it passes behind."""
+    y_top, y_bot = 4.0, 34.5
+    profile = [(4.0, 2.6), (10.0, 2.6), (16.0, 7.8), (34.5, 7.8)]
+    eased = (1,)
+    wall, base, corner = 1.2, 2.2, 2.0
+    y_full = 7.0
+    by_volume = True  # the neck holds little, so it empties first
+    liquid_alpha = {"dark": 0.35, "light": 0.45}
     surface = {"dark": (1, 1, 1, 0.85), "light": (0.25, 0.50, 0.85, 0.85)}
-    # (x offset, half-size, depth of centre below the surface, angle)
-    cubes = ((-2.9, 2.8, 1.4, 0.0), (2.7, 2.5, 3.0, 0.35))
+    shine_from = 17.5
+    cap = (0.80, 0.15, 0.18)
+    label_top, label_bot = 19.5, 28.5
+    label = (0.96, 0.94, 0.88)
+    label_ink = (0.80, 0.15, 0.18)
+    label_text = (0.35, 0.33, 0.30)
 
     def liquid_colour(self, t, theme):
         return (0.80, 0.92, 1.0) if theme == "dark" else (0.60, 0.79, 0.97)
 
-    def liquid_extra(self, px, x, y, level, theme, yl):
-        fill = (1, 1, 1, 0.22) if theme == "dark" else (0.86, 0.93, 1.0, 0.65)
-        edge = (1, 1, 1, 0.85) if theme == "dark" else (0.30, 0.52, 0.80, 0.85)
-        for dx, hs, depth, ang in self.cubes:
-            extent = hs * (abs(math.cos(ang)) + abs(math.sin(ang)))
-            cy = min(yl + depth, self.y_inner_bot - extent - 0.3)  # rests on the bottom
-            d = rounded_box(x, y, self.cx + dx, cy, hs, hs, 1.0, ang)
-            if d < 0:
-                px = over4(px, edge if d > -0.7 else fill)
+    def front(self, px, x, y, level, theme):
+        # Screw cap over the neck.
+        if rounded_box(x, y, self.cx, 3.0, 3.0, 2.3, 0.8) < 0:
+            c = shade(self.cap, 1.15 if abs(x - self.cx + 1.2) < 0.5 else 1.0)
+            px = over(px, c, 1.0)
+        # Label: inside the walls, with a sliver of glass left showing each side.
+        if self.label_top <= y <= self.label_bot and abs(x - self.cx) <= self.half_width(y) - self.wall - 1.0:
+            dx = abs(x - self.cx)
+            if y < self.label_top + 1.8 or y > self.label_bot - 0.8:
+                c = self.label_ink
+            elif (23.0 <= y <= 23.8 and dx < 3.4) or (25.2 <= y <= 25.8 and dx < 2.2):
+                c = self.label_text
+            else:
+                c = self.label
+            px = over(px, shade(c, 1.0 - 0.10 * dx / 6.0), 1.0)
         return px
 
 
@@ -296,9 +322,9 @@ class Coffee(Glass):
 
 
 class Tea(Glass):
-    """A mug of builder's tea with the tea bag tag hanging over the side."""
-    W = 30
-    cx = 13.5
+    """A mug of builder's tea."""
+    W = 28
+    cx = 11.5
     y_top, y_bot = 7.0, 34.5
     profile = [(7.0, 8.2), (34.5, 8.2)]
     wall, base, corner = 2.0, 2.4, 2.4
@@ -307,21 +333,7 @@ class Tea(Glass):
     liquid_bot = (0.74, 0.47, 0.23)
     surface = {"dark": (0.94, 0.78, 0.56, 1.0), "light": (0.90, 0.72, 0.50, 1.0)}
     shine = False
-    handle = (22.4, 20.0, 5.8, 3.4)
-
-    def front(self, px, x, y, level, theme):
-        th = THEME[theme]
-        string = [(self.cx - 5.0, 12.0), (self.cx - 7.8, 6.5), (2.8, 13.6)]
-        for (ax, ay), (bx, by) in zip(string, string[1:]):
-            if seg_dist(x, y, ax, ay, bx, by) < 0.4:
-                px = over(px, th["outline"][:3], 0.75)
-        d = rounded_box(x, y, 2.8, 17.0, 2.2, 3.2, 0.6)
-        if d < 0:
-            if theme == "light" and d > -0.7:
-                px = over(px, (0.25, 0.25, 0.25), 0.9)
-            else:
-                px = over(px, (0.98, 0.98, 0.96), 1.0)
-        return px
+    handle = (20.4, 20.0, 5.8, 3.4)
 
 
 # ---------------------------------------------------------------- smokes
