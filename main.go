@@ -49,7 +49,7 @@ func main() {
 	}
 }
 
-// command returns the subcommand, ignoring the "-psn_…" argument that older
+// command returns the subcommand, ignoring the "-psn_..." argument that older
 // macOS versions pass to apps opened from Finder.
 func command() string {
 	if len(os.Args) < 2 || strings.HasPrefix(os.Args[1], "-psn_") {

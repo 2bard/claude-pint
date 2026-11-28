@@ -42,7 +42,7 @@ func statusLineCommand(exe string) string {
 
 // setStatusLine sets the statusLine entry in Claude Code's settings file,
 // keeping every other setting. The previous file is kept as settings.json.bak.
-// Note that the rewritten file has its keys in alphabetical order.
+// The rewritten file has its keys in alphabetical order.
 func setStatusLine(path, command string) error {
 	settings := map[string]any{}
 	old, err := os.ReadFile(path)

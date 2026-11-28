@@ -35,9 +35,9 @@ passes it (`rate_limits.five_hour`, on Pro and Max plans) to its
 response. So the same program plays two roles:
 
 ```
-Claude Code ──JSON──▶ claude-pint statusline ──writes──▶ ~/.claude/usage-cache.json
-                                                                   │
-                     claude-pint (tray app) ◀──reads every 15 s────┘
+Claude Code --JSON--> claude-pint statusline --writes--> ~/.claude/usage-cache.json
+                                                                   |
+                     claude-pint (tray app) <--reads every 15s-----+
 ```
 
 - `claude-pint statusline` reads Claude Code's JSON from stdin, saves the rate
@@ -64,7 +64,7 @@ your next Claude Code message.
 | `tray.go` | The tray icon and menu ([fyne.io/systray](https://github.com/fyne-io/systray)). |
 | `icons.go`, `theme_*.go` | Embedded icons, `.ico` wrapping for Windows, and dark or light detection per OS. |
 | `prefs.go`, `setup.go` | Saved menu choices, and the `setup` command. |
-| `tools/render_icons.py` | Draws every icon: 7 styles × 2 themes × 101 levels. Standard-library Python. |
+| `tools/render_icons.py` | Draws every icon: 7 styles x 2 themes x 101 levels. Standard-library Python. |
 | `tools/build.py` | Builds the release downloads listed in the manifest. |
 | `tools/build_site.py`, `site/index.html` | Generates the download website from the manifest. |
 
