@@ -58,8 +58,11 @@ Then send a message in Claude Code to fill the first pint.
 
 ## Options
 
-Set in SwiftBar's plugin environment or your shell:
+From the menu: **Style** picks the icon, and **Show percentage** toggles the
+number next to it. Both are saved in `~/.config/claude-pint/`.
 
-- `CLAUDE_PINT_STYLE=stout` overrides the style picked in the menu.
-- `CLAUDE_PINT_SHOW_PERCENT=1` shows the number next to the icon.
+To override them from SwiftBar's plugin environment or your shell:
+
+- `CLAUDE_PINT_STYLE=stout` forces a style.
+- `CLAUDE_PINT_SHOW_PERCENT=1` (or `0`) forces the percentage on (or off).
 - `CLAUDE_PINT_CACHE=/path` changes the cache file location.

@@ -6,23 +6,31 @@
 # <swiftbar.hideLastUpdated>true</swiftbar.hideLastUpdated>
 #
 # Reads the rate-limit data that statusline/statusline-usage.sh caches each
-# time Claude Code gets a response. Pick a style from the menu, or set
-# CLAUDE_PINT_STYLE. Set CLAUDE_PINT_SHOW_PERCENT=1 to show the number too.
+# time Claude Code gets a response. The style and whether to show the
+# percentage are picked from the menu; CLAUDE_PINT_STYLE and
+# CLAUDE_PINT_SHOW_PERCENT=0/1 override them.
 
 JQ=/usr/bin/jq
 self=$(readlink -f "$0")
 repo=$(cd "$(dirname "$self")/.." && pwd)
 cache="${CLAUDE_PINT_CACHE:-$HOME/.claude/usage-cache.json}"
-style_file="$HOME/.config/claude-pint/style"
-show_percent="${CLAUDE_PINT_SHOW_PERCENT:-0}"
+conf="$HOME/.config/claude-pint"
+style_file="$conf/style"
+percent_file="$conf/show-percent"
 styles="pint stout spirit coffee tea cig herb"
 now=$(date +%s)
 
-if [ "${1:-}" = set-style ]; then
-  mkdir -p "$(dirname "$style_file")"
-  echo "$2" > "$style_file"
-  exit 0
-fi
+case "${1:-}" in
+  set-style)
+    mkdir -p "$conf"; echo "$2" > "$style_file"; exit 0 ;;
+  toggle-percent)
+    mkdir -p "$conf"
+    [ "$(cat "$percent_file" 2>/dev/null)" = 1 ] && echo 0 > "$percent_file" || echo 1 > "$percent_file"
+    exit 0 ;;
+esac
+
+show_percent="${CLAUDE_PINT_SHOW_PERCENT:-$(cat "$percent_file" 2>/dev/null)}"
+[ "$show_percent" = 1 ] || show_percent=0
 
 style="${CLAUDE_PINT_STYLE:-$(cat "$style_file" 2>/dev/null)}"
 [ -d "$repo/icons/${style:-none}" ] || style=pint
@@ -55,21 +63,24 @@ title() {
   fi
 }
 
-style_menu() {
+options_menu() {
   echo "Style"
-  local s name
+  local s name checked
   for s in $styles; do
     name="$(tr '[:lower:]' '[:upper:]' <<< "${s:0:1}")${s:1}"
     checked=false; [ "$s" = "$style" ] && checked=true
     echo "--$name | bash=$self param1=set-style param2=$s terminal=false refresh=true checked=$checked"
   done
+  checked=false; [ "$show_percent" = 1 ] && checked=true
+  echo "Show percentage | bash=$self param1=toggle-percent terminal=false refresh=true checked=$checked"
 }
 
 if [ ! -f "$cache" ]; then
   title 100 "?"
   echo "---"
   echo "No data yet: send a message in Claude Code"
-  style_menu
+  echo "---"
+  options_menu
   exit 0
 fi
 
@@ -94,5 +105,5 @@ else
 fi
 [ -n "$updated" ] && echo "Last updated $(date -r "$updated" '+%H:%M') | color=gray"
 echo "---"
-style_menu
+options_menu
 echo "Refresh | refresh=true"
