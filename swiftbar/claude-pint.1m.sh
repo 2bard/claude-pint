@@ -38,7 +38,7 @@ style="${CLAUDE_PINT_STYLE:-$(cat "$style_file" 2>/dev/null)}"
 case "$style" in
   pint)   next="Next pint at";      fresh="Fresh pint";  low="Last orders!" ;;
   stout)  next="Next pint at";      fresh="Fresh pint";  low="Last orders!" ;;
-  spirit) next="Next round at";     fresh="Fresh round"; low="Last orders!" ;;
+  spirit) next="Next dram at";      fresh="Fresh bottle";low="Last orders!" ;;
   coffee) next="Fresh pot at";      fresh="Fresh pot";   low="Last drop!" ;;
   tea)    next="Kettle's on at";    fresh="Fresh brew";  low="Last sip!" ;;
   cig)    next="Next one at";       fresh="Fresh one";   low="Last drag!" ;;

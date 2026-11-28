@@ -258,41 +258,46 @@ class Stout(Glass):
 
 
 class Spirit(Glass):
-    """A bottle of vodka: clear spirit, red cap, and a label across the middle
-    that hides the level as it passes behind."""
+    """A bottle of whisky: amber spirit, a dark stopper, and a label on the
+    right half (its left edge on the centre line) that hides that side of the
+    level as it passes behind."""
     y_top, y_bot = 4.0, 34.5
-    profile = [(4.0, 2.6), (10.0, 2.6), (16.0, 7.8), (34.5, 7.8)]
+    profile = [(4.0, 2.6), (9.5, 2.6), (14.0, 7.8), (34.5, 7.8)]
     eased = (1,)
-    wall, base, corner = 1.2, 2.2, 2.0
+    wall, base, corner = 1.2, 2.2, 1.8
     y_full = 7.0
     by_volume = True  # the neck holds little, so it empties first
-    liquid_alpha = {"dark": 0.35, "light": 0.45}
-    surface = {"dark": (1, 1, 1, 0.85), "light": (0.25, 0.50, 0.85, 0.85)}
-    shine_from = 17.5
-    cap = (0.80, 0.15, 0.18)
-    label_top, label_bot = 19.5, 28.5
-    label = (0.96, 0.94, 0.88)
-    label_ink = (0.80, 0.15, 0.18)
-    label_text = (0.35, 0.33, 0.30)
-
-    def liquid_colour(self, t, theme):
-        return (0.80, 0.92, 1.0) if theme == "dark" else (0.60, 0.79, 0.97)
+    liquid_top = (0.90, 0.58, 0.20)
+    liquid_bot = (0.68, 0.36, 0.10)
+    liquid_alpha = {"dark": 0.90, "light": 0.90}
+    surface = {"dark": (1.0, 0.82, 0.48, 1.0), "light": (0.98, 0.76, 0.40, 1.0)}
+    shine_from = 15.5
+    stopper = (0.30, 0.19, 0.11)
+    label_top, label_bot = 19.0, 29.0
+    label = (0.94, 0.89, 0.76)       # parchment
+    label_band = (0.14, 0.11, 0.09)
+    label_gold = (0.80, 0.62, 0.26)
+    label_text = (0.30, 0.25, 0.20)
 
     def front(self, px, x, y, level, theme):
-        # Screw cap over the neck.
-        if rounded_box(x, y, self.cx, 3.0, 3.0, 2.3, 0.8) < 0:
-            c = shade(self.cap, 1.15 if abs(x - self.cx + 1.2) < 0.5 else 1.0)
+        # Wooden-topped stopper over the neck.
+        if rounded_box(x, y, self.cx, 3.0, 3.1, 2.3, 0.9) < 0:
+            c = shade(self.stopper, 1.35 if y < 1.9 else 1.0)
             px = over(px, c, 1.0)
-        # Label: inside the walls, with a sliver of glass left showing each side.
-        if self.label_top <= y <= self.label_bot and abs(x - self.cx) <= self.half_width(y) - self.wall - 1.0:
-            dx = abs(x - self.cx)
-            if y < self.label_top + 1.8 or y > self.label_bot - 0.8:
-                c = self.label_ink
-            elif (23.0 <= y <= 23.8 and dx < 3.4) or (25.2 <= y <= 25.8 and dx < 2.2):
+        # Label: from the centre line to just inside the right wall.
+        x0 = self.cx
+        x1 = self.cx + self.half_width(y) - self.wall - 0.6
+        if self.label_top <= y <= self.label_bot and x0 <= x <= x1:
+            u = x - x0
+            if y < self.label_top + 1.4:
+                c = self.label_band
+            elif y > self.label_bot - 0.9:
+                c = self.label_gold
+            elif (22.4 <= y <= 23.1 and 1.0 <= u <= 4.8) or (24.6 <= y <= 25.2 and 1.0 <= u <= 3.4):
                 c = self.label_text
             else:
                 c = self.label
-            px = over(px, shade(c, 1.0 - 0.10 * dx / 6.0), 1.0)
+            px = over(px, shade(c, 1.0 - 0.15 * u / 6.0), 1.0)  # curves away to the right
         return px
 
 
