@@ -4,6 +4,20 @@ A macOS menu bar item that shows how much of your Claude 5-hour usage limit is
 left as a pint of British beer: full when the window resets, going down as you
 use it, with foam lacing left on the glass.
 
+## Styles
+
+Pick one from the menu's **Style** submenu (saved in `~/.config/claude-pint/style`):
+
+| Style    | Looks like |
+|----------|------------|
+| `pint`   | Nonic pint of amber bitter with a cream head (default) |
+| `stout`  | Tulip pint of stout: near-black, ruby glow, thick creamy head |
+| `spirit` | Vodka on the rocks in a heavy tumbler, ice cubes riding the level down |
+| `coffee` | Black coffee in a clear glass cup, steaming |
+| `tea`    | Mug of builder's tea with the tea bag tag over the side |
+| `cig`    | Cigarette lying flat, burning down to the filter |
+| `herb`   | Cone-shaped herb with a card roach, burning down |
+
 ## How it works
 
 Anthropic has no public API for the subscription 5-hour limit, but Claude Code
@@ -13,9 +27,11 @@ passes it to your status line command (`rate_limits.five_hour`, Pro/Max plans).
    rate-limit data to `~/.claude/usage-cache.json` and prints `5h: 77% left`.
 2. `swiftbar/claude-pint.1m.sh` is a [SwiftBar](https://github.com/swiftbar/SwiftBar)
    plugin that reads the cache every minute and shows the matching pint icon.
-3. `tools/render_icons.py` draws the 101 fill levels for light and dark menu
-   bars (stdlib Python, no dependencies). Run it with `--preview out.png` to
-   see a contact sheet after tweaking the design.
+3. `tools/render_icons.py` draws 101 levels of every style for light and dark
+   menu bars (stdlib Python, no dependencies). Each style is a small class:
+   glasses subclass `Glass`, smokes subclass `Cig`. Run
+   `python3 tools/render_icons.py --preview out.png [style ...]` to see a
+   contact sheet after tweaking a design, then `./install.sh` to re-render.
 
 ## Install
 
@@ -44,5 +60,6 @@ Then send a message in Claude Code to fill the first pint.
 
 Set in SwiftBar's plugin environment or your shell:
 
-- `CLAUDE_PINT_SHOW_PERCENT=1` shows the number next to the glass.
+- `CLAUDE_PINT_STYLE=stout` overrides the style picked in the menu.
+- `CLAUDE_PINT_SHOW_PERCENT=1` shows the number next to the icon.
 - `CLAUDE_PINT_CACHE=/path` changes the cache file location.
