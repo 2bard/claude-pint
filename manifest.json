@@ -1,7 +1,7 @@
 {
   "name": "Claude Pint",
   "tagline": "Your Claude 5-hour usage limit as a pint going down, in your menu bar or system tray.",
-  "kofi": "your-kofi-username",
+  "kofi": "theweeguy",
   "styles": [
     {
       "id": "pint",
