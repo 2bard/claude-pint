@@ -23,6 +23,8 @@
     /* Drawn at 3x, shown small, so it stays sharp. */
     .tagline img { height: 1.8em; width: auto; vertical-align: middle; margin-left: 6px; }
     .intro { margin: 16px 0 0; max-width: 38em; }
+    .features { margin: 8px 0 0; padding-left: 20px; max-width: 38em; }
+    .features li { margin-bottom: 4px; }
     .version { color: var(--amber); font-weight: 600; }
     .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .downloads a {
@@ -50,10 +52,17 @@
 <main>
   <h1>$name</h1>
   <p class="tagline">$tagline <img src="pint.gif" width="$gif_width" height="$gif_height" alt="A pint going down"></p>
-  <p class="intro">A little widget for your menu bar or system tray that shows your current Claude token usage.
-    It's a drink that empties as you use up your 5-hour limit, and refills when the limit resets.
-    Click it to see how much of the limit is left, when the next one's poured (the reset time),
-    roughly how many tokens an hour you're getting through, and when Claude Code last reported in.</p>
+  <p class="intro">A little widget for your menu bar or system tray that shows your current Claude token usage
+    as a drink going down. It's full when your 5-hour limit is fresh, empties as you use it, and refills
+    when the limit resets. Click it to see:</p>
+  <ul class="features">
+    <li><strong>Limit:</strong> how much of your 5-hour limit is left, and how much you've used.</li>
+    <li><strong>Next:</strong> when the limit resets (&ldquo;Next pint at 15:00&rdquo;), with a warning when you're running low.</li>
+    <li><strong>Pace:</strong> roughly how many tokens an hour you're getting through, across all your Claude Code sessions.</li>
+    <li><strong>Account:</strong> which Claude account the numbers are for.</li>
+    <li><strong>Last updated:</strong> when Claude Code last reported in.</li>
+  </ul>
+  <p class="small">You can also pick a style, or show the percentage beside the icon.</p>
 
   <h2>Download <span class="version">$version</span></h2>
   <div class="downloads">
