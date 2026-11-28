@@ -24,8 +24,10 @@ Download the build for your system from the project website or the
 3. Send a message in Claude Code. The icon starts full and goes down as you
    use the limit.
 
-Click the icon for the details, to pick a **Style** or to toggle **Show
-percentage**. Windows shows the percentage in the tooltip instead.
+Click the icon for the details: how much of the limit is left, when it
+resets, your pace in tokens an hour, which account it's for, and when Claude
+Code last reported. You can also pick a **Style** or toggle **Show
+percentage** there. Windows shows the percentage in the tooltip instead.
 
 ## How it works
 
@@ -46,6 +48,11 @@ Claude Code --JSON--> claude-pint statusline --writes--> ~/.claude/usage-cache.j
   status line (`Opus · 5h: 77% left`). The tray menu shows that account.
 - `claude-pint` with no arguments runs the tray app. It re-reads the cache
   every 15 seconds and shows the icon for the percentage left.
+- The pace line is the tokens Claude Code used in the last hour, across all
+  sessions. The tray reads it from the usage numbers Claude Code records for
+  each reply in its transcripts (`~/.claude/projects/**/*.jsonl`), and only
+  reads what's new each time. It counts input, output and cache writes; cache
+  reads are left out, since they're cheap re-reads that would dwarf the rest.
 - `claude-pint setup` adds the `statusLine` entry to `~/.claude/settings.json`,
   keeping your other settings and saving the old file as `settings.json.bak`.
 
@@ -60,6 +67,7 @@ your next Claude Code message.
 | `manifest.json` | The project in one place: the styles and their menu wording, and the download targets. The app, the release build and the website all read it. |
 | `main.go` | Entry point and subcommands. |
 | `usage.go` | The cache format, the status line command, and the percentage-left calculation. |
+| `tokens.go` | Tokens used in the last hour, from Claude Code's transcripts. |
 | `view.go` | Works out what the tray shows from the usage. It's pure logic, so it's easy to test. |
 | `tray.go` | The tray icon and menu ([fyne.io/systray](https://github.com/fyne-io/systray)). |
 | `icons.go`, `theme_*.go` | Embedded icons, `.ico` wrapping for Windows, and dark or light detection per OS. |

@@ -22,6 +22,7 @@
     .tagline { color: var(--muted); font-size: 1.15rem; margin: 0; }
     /* Drawn at 3x, shown small, so it stays sharp. */
     .tagline img { height: 1.8em; width: auto; vertical-align: middle; margin-left: 6px; }
+    .intro { margin: 16px 0 0; max-width: 38em; }
     .version { color: var(--amber); font-weight: 600; }
     .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .downloads a {
@@ -49,6 +50,10 @@
 <main>
   <h1>$name</h1>
   <p class="tagline">$tagline <img src="pint.gif" width="$gif_width" height="$gif_height" alt="A pint going down"></p>
+  <p class="intro">A little widget for your menu bar or system tray that shows your current Claude token usage.
+    It's a drink that empties as you use up your 5-hour limit, and refills when the limit resets.
+    Click it to see how much of the limit is left, when the next one's poured (the reset time),
+    roughly how many tokens an hour you're getting through, and when Claude Code last reported in.</p>
 
   <h2>Download <span class="version">$version</span></h2>
   <div class="downloads">

@@ -7,7 +7,7 @@ import (
 )
 
 func TestBuildViewNoData(t *testing.T) {
-	v := buildView(nil, styleByID("pint"), false, now)
+	v := buildView(nil, styleByID("pint"), false, 0, now)
 	if v.Level != 100 || v.Title != "?" || !strings.Contains(v.Status, "No data") {
 		t.Errorf("got %+v", v)
 	}
@@ -19,7 +19,7 @@ func TestBuildViewInWindow(t *testing.T) {
 		UpdatedAt: now.Unix(),
 		Account:   "me@example.com",
 	}
-	v := buildView(u, styleByID("pint"), false, now)
+	v := buildView(u, styleByID("pint"), false, 0, now)
 
 	if v.Account != "Account: me@example.com" {
 		t.Errorf("Account = %q", v.Account)
@@ -44,7 +44,7 @@ func TestBuildViewInWindow(t *testing.T) {
 
 func TestBuildViewShowPercentAndLow(t *testing.T) {
 	u := &Usage{FiveHour: &Limit{UsedPercentage: 92, ResetsAt: now.Add(time.Hour).Unix()}}
-	v := buildView(u, styleByID("cig"), true, now)
+	v := buildView(u, styleByID("cig"), true, 0, now)
 
 	if v.Title != "8%" {
 		t.Errorf("Title = %q, want 8%%", v.Title)
@@ -56,12 +56,32 @@ func TestBuildViewShowPercentAndLow(t *testing.T) {
 
 func TestBuildViewAfterReset(t *testing.T) {
 	u := &Usage{FiveHour: &Limit{UsedPercentage: 92, ResetsAt: now.Add(-time.Minute).Unix()}}
-	v := buildView(u, styleByID("tea"), false, now)
+	v := buildView(u, styleByID("tea"), false, 0, now)
 
 	if v.Level != 100 || v.Reset != "" || v.Low != "" || v.Account != "" {
 		t.Errorf("got %+v, want a full, fresh view", v)
 	}
 	if !strings.HasPrefix(v.Status, "Fresh brew") {
 		t.Errorf("Status = %q", v.Status)
+	}
+}
+
+func TestBuildViewPace(t *testing.T) {
+	if v := buildView(nil, styleByID("pint"), false, 0, now); v.Pace != "" {
+		t.Errorf("Pace = %q, want none with no tokens", v.Pace)
+	}
+	if v := buildView(nil, styleByID("pint"), false, 764_000, now); v.Pace != "Pace: ~764k tokens an hour" {
+		t.Errorf("Pace = %q", v.Pace)
+	}
+}
+
+func TestShortCount(t *testing.T) {
+	for n, want := range map[int64]string{
+		0: "0", 950: "950", 1_000: "1k", 1_450: "1.4k", 12_345: "12k",
+		764_400: "764k", 1_000_000: "1M", 1_450_000: "1.4M", 49_200_000: "49.2M",
+	} {
+		if got := shortCount(n); got != want {
+			t.Errorf("shortCount(%d) = %q, want %q", n, got, want)
+		}
 	}
 }

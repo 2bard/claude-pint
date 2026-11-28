@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"path/filepath"
 	"time"
 
 	"fyne.io/systray"
@@ -17,14 +18,19 @@ type tray struct {
 	prefs     Prefs
 	prefsPath string
 	cachePath string
+	tokens    *tokenMeter
 
-	status, reset, low, account, updated *systray.MenuItem
-	styleItems                           map[string]*systray.MenuItem
-	showPercent, quit                    *systray.MenuItem
+	status, reset, low, pace, account, updated *systray.MenuItem
+	styleItems                                 map[string]*systray.MenuItem
+	showPercent, quit                          *systray.MenuItem
 }
 
 func runTray() {
-	t := &tray{prefsPath: prefsPath(), cachePath: cachePath()}
+	t := &tray{
+		prefsPath: prefsPath(),
+		cachePath: cachePath(),
+		tokens:    newTokenMeter(filepath.Join(claudeDir(), "projects")),
+	}
 	t.prefs = loadPrefs(t.prefsPath)
 	systray.Run(t.buildMenu, nil)
 }
@@ -36,6 +42,7 @@ func (t *tray) buildMenu() {
 	t.status = disabledItem()
 	t.reset = disabledItem()
 	t.low = disabledItem()
+	t.pace = disabledItem()
 	t.account = disabledItem()
 	t.updated = disabledItem()
 	systray.AddSeparator()
@@ -98,14 +105,16 @@ func (t *tray) savePrefs() {
 	}
 }
 
-// update redraws the icon and menu from the cache and preferences.
+// update redraws the icon and menu from the cache, the transcripts and the
+// preferences.
 func (t *tray) update() {
 	usage, err := loadUsage(t.cachePath)
 	if err != nil {
 		log.Print(err)
 	}
 	style := styleByID(t.prefs.Style)
-	v := buildView(usage, style, t.prefs.ShowPercent, time.Now())
+	now := time.Now()
+	v := buildView(usage, style, t.prefs.ShowPercent, t.tokens.lastHour(now), now)
 
 	if icon, err := trayIcon(style.ID, systemTheme(), v.Level); err == nil {
 		systray.SetIcon(icon)
@@ -119,6 +128,7 @@ func (t *tray) update() {
 	setLine(t.status, v.Status)
 	setLine(t.reset, v.Reset)
 	setLine(t.low, v.Low)
+	setLine(t.pace, v.Pace)
 	setLine(t.account, v.Account)
 	setLine(t.updated, v.Updated)
 	for id, item := range t.styleItems {
