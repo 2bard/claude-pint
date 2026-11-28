@@ -11,6 +11,7 @@ import argparse
 import html
 import json
 import os
+import re
 import string
 from multiprocessing import Pool
 
@@ -34,6 +35,25 @@ def download_links(downloads, release_url):
 
 def style_names(styles):
     return "\n".join(f"    <li>{html.escape(s['name'])}</li>" for s in styles)
+
+
+def analytics(gtm_id):
+    """Google Tag Manager's snippets for <head> and the top of <body>, or
+    empty strings when no container ID is set."""
+    if not gtm_id:
+        return "", ""
+    if not re.fullmatch(r"GTM-[A-Z0-9]+", gtm_id):
+        raise ValueError(f"not a Tag Manager container ID: {gtm_id!r}")
+    head = f"""  <!-- Google Tag Manager -->
+  <script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':
+  new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],
+  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+  }})(window,document,'script','dataLayer','{gtm_id}');</script>
+  <!-- End Google Tag Manager -->"""
+    body = (f'<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={gtm_id}" '
+            'height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>')
+    return head, body
 
 
 def render_pint_gif(path):
@@ -62,7 +82,10 @@ def main():
 
     pint = render_icons.STYLES["pint"]
     repo_url = f"https://github.com/{args.repo}"
+    analytics_head, analytics_body = analytics(manifest.get("gtm", ""))
     page = template.substitute(
+        analytics_head=analytics_head,
+        analytics_body=analytics_body,
         name=html.escape(manifest["name"]),
         tagline=html.escape(manifest["tagline"]),
         gif_width=pint.W,

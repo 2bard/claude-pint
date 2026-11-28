@@ -113,6 +113,8 @@ the Release workflow by hand from the Actions tab.
    tags*, add a tag rule `v*`. Releases deploy from their tag, and by default
    only the main branch may deploy.
 3. Put your Ko-fi username in `manifest.json` (`"kofi"`).
+4. Put your Google Tag Manager container ID in `manifest.json` (`"gtm"`), or
+   set it to `""` to leave analytics off the website.
 
 ## Licence
 
