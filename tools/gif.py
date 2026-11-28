@@ -7,6 +7,7 @@ Each frame's rows are lists of (r, g, b) tuples. GIF has no partial
 transparency, so frames should already be composited onto a background.
 """
 import struct
+from collections import Counter
 
 MAX_COLOURS = 256
 MAX_CODE = 4095  # GIF codes are at most 12 bits
@@ -27,10 +28,15 @@ def flatten(rgba_rows, background):
 
 def palette(rows):
     """The frame's colours, at most 256. If there are too many, channels are
-    rounded to coarser steps until they fit. Returns (colours, quantise)."""
+    rounded to coarser steps until they fit, except for the most common colour
+    (the background), which stays exact so it matches the page.
+    Returns (colours, quantise)."""
+    background = Counter(c for row in rows for c in row).most_common(1)[0][0]
     step = 1
     while True:
         def quantise(c, step=step):
+            if c == background:
+                return c
             return tuple(min(255, round(v / step) * step) for v in c)
         colours = sorted({quantise(c) for row in rows for c in row})
         if len(colours) <= MAX_COLOURS:

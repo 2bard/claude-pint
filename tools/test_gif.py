@@ -60,6 +60,13 @@ class GifTest(unittest.TestCase):
         self.assertLessEqual(len(colours), 256)
         self.assertIn(quantise((63, 63, 0)), colours)
 
+    def test_palette_keeps_the_background_exact(self):
+        background = (0x2a, 0x25, 0x21)  # would round to another colour
+        rows = [[background] * 100] + [[(r, g, 7) for r in range(64)] for g in range(64)]
+        colours, quantise = gif.palette(rows)
+        self.assertLessEqual(len(colours), 256)
+        self.assertEqual(quantise(background), background)
+
     def test_write_gif(self):
         red, blue = [[(255, 0, 0)] * 4] * 3, [[(0, 0, 255)] * 4] * 3
         with tempfile.TemporaryDirectory() as d:

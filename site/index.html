@@ -36,7 +36,12 @@ $analytics_head
     .downloads strong { display: block; font-size: 1.1rem; }
     .downloads span { color: var(--muted); font-size: 0.9rem; }
     .styles { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
-    .styles li { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; }
+    .styles li {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px 4px 10px;
+    }
+    /* As tall as the name; drawn at 2x that, so it stays sharp. */
+    .styles img { height: 1.3em; width: auto; }
     code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; overflow-wrap: anywhere; }
     a { color: var(--amber); }
     ol li { margin-bottom: 8px; }

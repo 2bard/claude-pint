@@ -3,9 +3,10 @@
 
     python3 tools/build_site.py --version v1.2.0 --repo owner/claude-pint [--out _site]
 
-Writes OUT/index.html and OUT/pint.gif (the pint draining, shown after the
-tagline). Download links point at the assets of that release, which the
-release workflow uploads.
+Writes OUT/index.html, OUT/pint.gif (the pint draining, shown after the
+tagline) and OUT/styles/<id>.gif (each style draining, shown beside its name).
+Download links point at the assets of that release, which the release
+workflow uploads.
 """
 import argparse
 import html
@@ -21,8 +22,12 @@ import render_icons
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 KOFI_PLACEHOLDER = "your-kofi-username"
 PAGE_BACKGROUND = (0x1d, 0x1a, 0x17)  # --bg in site/index.html
-# Drawn at 3x and shown at 1x, so it stays sharp on high-resolution screens.
-GIF_SCALE = 3
+PANEL_BACKGROUND = (0x2a, 0x25, 0x21)  # --panel, behind each style's name
+# Drawn larger than they're shown, so they stay sharp on high-resolution screens.
+TAGLINE_GIF_SCALE = 3
+STYLE_GIF_SCALE = 2  # shown at text height, so smaller still
+# Full (held), draining in 2% steps, then empty (held): (level, delay in 1/100 s).
+TIMELINE = [(1.0, 120)] + [(pct / 100, 6) for pct in range(98, 0, -2)] + [(0.0, 150)]
 
 
 def download_links(downloads, release_url):
@@ -33,8 +38,14 @@ def download_links(downloads, release_url):
     )
 
 
-def style_names(styles):
-    return "\n".join(f"    <li>{html.escape(s['name'])}</li>" for s in styles)
+def style_list(styles):
+    """Each style's name, after its animation (drawn at its own proportions)."""
+    items = []
+    for s in styles:
+        icon = render_icons.STYLES[s["id"]]
+        items.append(f'    <li><img src="styles/{s["id"]}.gif" width="{icon.W}" height="{icon.H}" alt="">'
+                     f'{html.escape(s["name"])}</li>')
+    return "\n".join(items)
 
 
 def analytics(gtm_id):
@@ -56,13 +67,15 @@ def analytics(gtm_id):
     return head, body
 
 
-def render_pint_gif(path):
-    """Full pint (held), draining in 2% steps, then empty (held), looping."""
-    timeline = [(1.0, 120)] + [(pct / 100, 6) for pct in range(98, 0, -2)] + [(0.0, 150)]
+def render_gifs(jobs):
+    """Write a looping GIF of a style draining for each (path, style, scale,
+    background). All the frames are drawn in one pool, as that's the slow part."""
     with Pool() as pool:
-        icons = pool.starmap(render_icons.render, [("pint", level, "dark", GIF_SCALE) for level, _ in timeline])
-    frames = [(gif.flatten(icon, PAGE_BACKGROUND), delay) for icon, (_, delay) in zip(icons, timeline)]
-    gif.write_gif(path, frames)
+        frames = pool.starmap(render_icons.render, [(style, level, "dark", scale)
+                                                    for _, style, scale, _ in jobs for level, _ in TIMELINE])
+    for n, (path, _, _, background) in enumerate(jobs):
+        icons = frames[n * len(TIMELINE):(n + 1) * len(TIMELINE)]
+        gif.write_gif(path, [(gif.flatten(icon, background), delay) for icon, (_, delay) in zip(icons, TIMELINE)])
 
 
 def main():
@@ -92,7 +105,7 @@ def main():
         gif_height=pint.H,
         version=html.escape(args.version),
         downloads=download_links(manifest["downloads"], f"{repo_url}/releases/download/{args.version}"),
-        styles=style_names(manifest["styles"]),
+        styles=style_list(manifest["styles"]),
         kofi_url=f"https://ko-fi.com/{manifest['kofi']}",
         repo_url=repo_url,
         releases_url=f"{repo_url}/releases",
@@ -101,7 +114,11 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "index.html"), "w") as f:
         f.write(page)
-    render_pint_gif(os.path.join(args.out, "pint.gif"))
+    os.makedirs(os.path.join(args.out, "styles"), exist_ok=True)
+    jobs = [(os.path.join(args.out, "pint.gif"), "pint", TAGLINE_GIF_SCALE, PAGE_BACKGROUND)]
+    jobs += [(os.path.join(args.out, "styles", f"{s['id']}.gif"), s["id"], STYLE_GIF_SCALE, PANEL_BACKGROUND)
+             for s in manifest["styles"]]
+    render_gifs(jobs)
     print("website written to", os.path.relpath(args.out, ROOT))
 
 
