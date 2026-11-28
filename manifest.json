@@ -64,7 +64,7 @@
   "downloads": [
     {
       "os": "macOS",
-      "detail": "Apple silicon and Intel",
+      "detail": "macOS 13 or later, Apple silicon and Intel",
       "goos": "darwin",
       "goarch": ["arm64", "amd64"],
       "asset": "claude-pint-macos.zip"

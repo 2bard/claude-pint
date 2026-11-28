@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import plistlib
+import re
 import subprocess
 import sys
 import tarfile
@@ -21,6 +22,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 APP_NAME = "Claude Pint"
 BINARY = "claude-pint"
 BUNDLE_ID = "io.github.claude-pint"
+# The oldest macOS the app runs on: the oldest the Go release supports (Go 1.27: 13).
+MACOS_MIN = "13.0"
 
 
 def go_build(goos, goarch, output, version):
@@ -28,6 +31,10 @@ def go_build(goos, goarch, output, version):
     if goos == "windows":
         ldflags += " -H=windowsgui"  # a tray app, so no console window
     env = dict(os.environ, GOOS=goos, GOARCH=goarch, CGO_ENABLED="1" if goos == "darwin" else "0")
+    if goos == "darwin":
+        # Without this, the binary requires the macOS version it was built on.
+        min_flag = f"-mmacosx-version-min={MACOS_MIN}"
+        env.update(MACOSX_DEPLOYMENT_TARGET=MACOS_MIN, CGO_CFLAGS=min_flag, CGO_LDFLAGS=min_flag)
     subprocess.run(["go", "build", "-trimpath", "-ldflags", ldflags, "-o", output, "."],
                    cwd=ROOT, env=env, check=True)
 
@@ -42,8 +49,9 @@ def build_macos_app(target, version, work, out_path):
 
     app = os.path.join(work, APP_NAME + ".app")
     os.makedirs(os.path.join(app, "Contents", "MacOS"))
-    subprocess.run(["lipo", "-create", "-output", os.path.join(app, "Contents", "MacOS", BINARY), *slices],
-                   check=True)
+    binary = os.path.join(app, "Contents", "MacOS", BINARY)
+    subprocess.run(["lipo", "-create", "-output", binary, *slices], check=True)
+    check_macos_min(binary, target["goarch"])
     with open(os.path.join(app, "Contents", "Info.plist"), "wb") as f:
         plistlib.dump(info_plist(version), f)
     # Ad-hoc signature: Apple silicon won't run unsigned code. It isn't
@@ -52,6 +60,17 @@ def build_macos_app(target, version, work, out_path):
     # No resource forks or extended attributes: other unzip tools would
     # extract them as "._" files and break the signature.
     subprocess.run(["ditto", "-c", "-k", "--norsrc", "--noextattr", "--keepParent", app, out_path], check=True)
+
+
+def check_macos_min(binary, archs):
+    """Fail if any slice needs a newer macOS than MACOS_MIN."""
+    lipo_arch = {"amd64": "x86_64", "arm64": "arm64"}
+    for arch in archs:
+        load_commands = subprocess.run(["otool", "-arch", lipo_arch[arch], "-l", binary],
+                                       check=True, capture_output=True, text=True).stdout
+        found = re.search(r"LC_BUILD_VERSION.*?minos (\S+)", load_commands, re.S)
+        if not found or found.group(1) != MACOS_MIN:
+            sys.exit(f"{binary} ({arch}) needs macOS {found and found.group(1)}, want {MACOS_MIN}")
 
 
 def info_plist(version):
@@ -64,7 +83,7 @@ def info_plist(version):
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": number,
         "CFBundleVersion": number,
-        "LSMinimumSystemVersion": "12.0",
+        "LSMinimumSystemVersion": MACOS_MIN,
         "LSUIElement": True,  # menu bar only: no Dock icon
     }
 
