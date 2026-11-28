@@ -109,6 +109,7 @@ func (t *tray) update() {
 
 	if icon, err := trayIcon(style.ID, systemTheme(), v.Level); err == nil {
 		systray.SetIcon(icon)
+		fitStatusIcon()
 	} else {
 		log.Printf("loading icon: %v", err)
 	}

@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// Every style in the manifest needs all 101 levels for both themes, square.
-func TestEveryIconIsEmbeddedAndSquare(t *testing.T) {
+// Every style in the manifest needs all 101 levels for both themes, no
+// taller than they are wide (the menu bar is short).
+func TestEveryIconIsEmbedded(t *testing.T) {
 	for _, style := range manifest.Styles {
 		for _, theme := range []string{themeDark, themeLight} {
 			for level := 0; level <= 100; level++ {
@@ -19,8 +20,8 @@ func TestEveryIconIsEmbeddedAndSquare(t *testing.T) {
 					t.Fatalf("%s: %v (run tools/render_icons.py)", name, err)
 				}
 				cfg, err := png.DecodeConfig(bytes.NewReader(data))
-				if err != nil || cfg.Width != cfg.Height {
-					t.Fatalf("%s: %dx%d, %v; want square PNG", name, cfg.Width, cfg.Height, err)
+				if err != nil || cfg.Width < cfg.Height {
+					t.Fatalf("%s: %dx%d, %v; want a square or wide PNG", name, cfg.Width, cfg.Height, err)
 				}
 			}
 		}
@@ -46,6 +47,31 @@ func TestPNGToICO(t *testing.T) {
 	}
 	if !bytes.Equal(ico[22:], data) {
 		t.Error("PNG data not appended after the header")
+	}
+}
+
+func TestPadToSquare(t *testing.T) {
+	data, err := iconFS.ReadFile("icons/cig/dark/100.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := png.DecodeConfig(bytes.NewReader(data))
+	if before.Width == before.Height {
+		t.Fatal("expected the cig icon to be wider than tall")
+	}
+	square, err := padToSquare(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := png.Decode(bytes.NewReader(square))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := after.Bounds(); b.Dx() != before.Width || b.Dy() != before.Width {
+		t.Errorf("padded to %v, want %dx%d", b, before.Width, before.Width)
+	}
+	if _, _, _, a := after.At(0, 0).RGBA(); a != 0 {
+		t.Error("padding should be transparent")
 	}
 }
 

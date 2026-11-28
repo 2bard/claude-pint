@@ -12,7 +12,8 @@ How drawing works: each style is a class whose sample(x, y, level, theme)
 returns the colour at one point of a @2x canvas (W x H pixels). render()
 averages SS x SS samples per pixel for anti-aliasing. Glasses subclass Glass
 and smokes subclass Cig, mostly by overriding shape and colour attributes.
-Tray icons are square, so render_set() centres each icon on a square canvas.
+render_set() centres each icon on a canvas of its style's ASPECT (width/height):
+square for the glasses, a little wider for the cig and herb.
 """
 import math
 import os
@@ -112,6 +113,7 @@ LACE_SLIDE = 0.35  # rings slide down at this fraction of the speed the beer dro
 class Glass:
     """A side-on glass or mug that empties from the top down."""
     W, H = 24, 36            # pixels, @2x
+    ASPECT = 1.0             # icon canvas width / height
     cx = 12.0
     y_top, y_bot = 1.5, 34.5  # rim and base (outer)
     wall, base, corner = 1.5, 2.4, 1.6
@@ -404,6 +406,7 @@ STUBBED = (0.18, 0.14, 0.12)
 class Cig:
     """A cigarette lying flat that burns down from the right."""
     W, H = 60, 28
+    ASPECT = 1.25  # a bit wider than square, so it reads at menu bar size
     cy = 19.0
     x0 = 2.0          # mouth end
     x_end = 55.5      # end of the paper when full, before the ash
@@ -559,15 +562,16 @@ def write_png(path, rows, w, h, dpi=144):
         f.write(chunk(b"IEND", b""))
 
 
-def pad_to_square(rows, w, h):
-    """Centre an icon on a transparent square canvas, since trays show icons
-    in a square (macOS forces 16x16 points). Returns (rows, size)."""
-    size = max(w, h)
-    left, top = (size - w) // 2, (size - h) // 2
-    blank = bytes(size * 4)
-    sides = bytes(left * 4), bytes((size - w - left) * 4)
+def pad_to_aspect(rows, w, h, aspect):
+    """Centre an icon on the smallest transparent canvas with the given
+    width/height ratio. Returns (rows, width, height)."""
+    width = max(w, math.ceil(h * aspect))
+    height = max(h, round(width / aspect))
+    left, top = (width - w) // 2, (height - h) // 2
+    blank = bytes(width * 4)
+    sides = bytes(left * 4), bytes((width - w - left) * 4)
     middle = [sides[0] + row + sides[1] for row in rows]
-    return [blank] * top + middle + [blank] * (size - h - top), size
+    return [blank] * top + middle + [blank] * (height - h - top), width, height
 
 
 def render_set(job):
@@ -577,8 +581,8 @@ def render_set(job):
     d = os.path.join(out, style, theme)
     os.makedirs(d, exist_ok=True)
     for pct in range(101):
-        rows, size = pad_to_square(render(style, pct / 100, theme), s.W, s.H)
-        write_png(os.path.join(d, f"{pct:03d}.png"), rows, size, size)
+        rows, w, h = pad_to_aspect(render(style, pct / 100, theme), s.W, s.H, s.ASPECT)
+        write_png(os.path.join(d, f"{pct:03d}.png"), rows, w, h)
 
 
 PREVIEW_BACKGROUNDS = {"dark": (40, 40, 42), "light": (236, 236, 236)}

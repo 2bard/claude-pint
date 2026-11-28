@@ -1,14 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"encoding/binary"
 	"fmt"
+	"image"
+	"image/draw"
+	"image/png"
 	"runtime"
 )
 
 // The icons are rendered by tools/render_icons.py before building:
-// icons/<style>/<theme>/<level>.png, square, for levels 000 to 100.
+// icons/<style>/<theme>/<level>.png, for levels 000 to 100. Most are square;
+// the cig and herb are a little wider.
 //
 //go:embed icons
 var iconFS embed.FS
@@ -20,16 +25,39 @@ const (
 )
 
 // trayIcon returns the icon for a style, theme and fill level, in the format
-// this OS's tray wants.
+// this OS's tray wants. The macOS menu bar can show a wide icon (see
+// fitStatusIcon); Windows and Linux trays want a square one.
 func trayIcon(style, theme string, level int) ([]byte, error) {
-	png, err := iconFS.ReadFile(fmt.Sprintf("icons/%s/%s/%03d.png", style, theme, level))
-	if err != nil {
+	data, err := iconFS.ReadFile(fmt.Sprintf("icons/%s/%s/%03d.png", style, theme, level))
+	if err != nil || runtime.GOOS == "darwin" {
+		return data, err
+	}
+	if data, err = padToSquare(data); err != nil {
 		return nil, err
 	}
 	if runtime.GOOS == "windows" {
-		return pngToICO(png), nil
+		return pngToICO(data), nil
 	}
-	return png, nil
+	return data, nil
+}
+
+// padToSquare centres a PNG on a transparent square canvas.
+func padToSquare(data []byte) ([]byte, error) {
+	src, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	b := src.Bounds()
+	if b.Dx() == b.Dy() {
+		return data, nil
+	}
+	size := max(b.Dx(), b.Dy())
+	dst := image.NewNRGBA(image.Rect(0, 0, size, size))
+	at := image.Pt((size-b.Dx())/2, (size-b.Dy())/2)
+	draw.Draw(dst, b.Sub(b.Min).Add(at), src, b.Min, draw.Src)
+	var out bytes.Buffer
+	err = png.Encode(&out, dst)
+	return out.Bytes(), err
 }
 
 // pngToICO wraps a PNG in a one-image .ico file, which is what the Windows

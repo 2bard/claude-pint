@@ -41,14 +41,20 @@ class StylesTest(unittest.TestCase):
 
 
 class OutputTest(unittest.TestCase):
-    def test_pad_to_square_centres_icon(self):
+    def test_pad_to_aspect_centres_icon(self):
         rows = [bytes([255] * 4 * 2)] * 4  # 2 wide, 4 tall, opaque white
-        padded, size = ri.pad_to_square(rows, 2, 4)
-        self.assertEqual(size, 4)
+        padded, w, h = ri.pad_to_aspect(rows, 2, 4, 1.0)
+        self.assertEqual((w, h), (4, 4))
         self.assertEqual(len(padded), 4)
         self.assertTrue(all(len(row) == 16 for row in padded))
         self.assertEqual(padded[0][:4], bytes(4))      # transparent left column
         self.assertEqual(padded[0][4:8], bytes([255] * 4))
+
+    def test_pad_to_aspect_wide(self):
+        rows = [bytes(4 * 60)] * 28
+        padded, w, h = ri.pad_to_aspect(rows, 60, 28, 1.25)
+        self.assertEqual((w, h), (60, 48))
+        self.assertEqual(len(padded), 48)
 
     def test_write_png_is_valid(self):
         rows = ri.render("pint", 0.5, "light")
