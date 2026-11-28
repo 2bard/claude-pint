@@ -1,0 +1,72 @@
+# Publishing a GitHub release builds the downloads in manifest.json, attaches
+# them to the release, and redeploys the website to point at them.
+#
+# Run it by hand (Actions > Release > Run workflow) to redeploy just the
+# website for the latest release, e.g. after changing manifest.json.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write # upload release assets
+  pages: write # deploy the website
+  id-token: write # required by deploy-pages
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'release'
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest # the macOS app needs a Mac
+            targets: darwin
+          - runner: ubuntu-latest
+            targets: windows linux
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: python3 tools/build.py --version "$TAG" --os ${{ matrix.targets }} --out dist
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+      - name: Attach to the release
+        run: gh release upload "$TAG" dist/* --clobber
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+
+  website:
+    needs: build
+    # Also runs when build is skipped (manual run), but not when it failed.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the release to link to
+        id: release
+        run: |
+          tag="${RELEASE_TAG:-$(gh release view --json tagName --jq .tagName)}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the website
+        run: python3 tools/build_site.py --version "${{ steps.release.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --out _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

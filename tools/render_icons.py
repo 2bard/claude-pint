@@ -1,20 +1,29 @@
 #!/usr/bin/env python3
-"""Render the menu bar icons for every style, one per percent, for light and
-dark menu bars. Standard library only (no Pillow needed).
+"""Render the tray icons for every style, one per percent, for dark and light
+menu bars and taskbars. Standard library only (no Pillow needed).
 
     python3 tools/render_icons.py [OUT_DIR]
-        writes OUT_DIR/<style>/<theme>/NNN.png and OUT_DIR/<style>/size
+        writes OUT_DIR/<style>/<theme>/NNN.png (default OUT_DIR: icons/),
+        which the Go app embeds
     python3 tools/render_icons.py --preview FILE.png [STYLE ...]
         contact sheet for eyeballing design changes
+
+How drawing works: each style is a class whose sample(x, y, level, theme)
+returns the colour at one point of a @2x canvas (W x H pixels). render()
+averages SS x SS samples per pixel for anti-aliasing. Glasses subclass Glass
+and smokes subclass Cig, mostly by overriding shape and colour attributes.
+Tray icons are square, so render_set() centres each icon on a square canvas.
 """
 import math
 import os
 import struct
 import sys
 import zlib
+from functools import cached_property
 from multiprocessing import Pool
 
 SS = 5  # supersamples per axis, for anti-aliasing
+CLEAR = (0.0, 0.0, 0.0, 0.0)
 
 THEME = {
     "dark": dict(outline=(1, 1, 1, 0.88), empty=(1, 1, 1, 0.10), shine=(1, 1, 1, 0.40),
@@ -37,7 +46,7 @@ def over(px, rgb, a):
     return (r * a + dr * (1 - a), g * a + dg * (1 - a), b * a + db * (1 - a), a + da * (1 - a))
 
 
-def over4(px, rgba):
+def over_rgba(px, rgba):
     return over(px, rgba[:3], rgba[3])
 
 
@@ -163,77 +172,96 @@ class Glass:
         return ri <= d <= ro and x > self.cx + self.half_width(y) - 0.5
 
     def level_y(self, level):
+        """The y of the drink's surface at a fill level from 0 to 1."""
         if not self.by_volume:
             return self.y_inner_bot - level * (self.y_inner_bot - self.y_full)
-        if not hasattr(self, "_volume"):
-            # Cumulative volume of a round vessel from the bottom up.
-            step, ys, vol, total = 0.05, [], [], 0.0
-            y = self.y_inner_bot
-            while y > self.y_full:
-                total += max(self.half_width(y) - self.wall, 0) ** 2 * step
-                y -= step
-                ys.append(y)
-                vol.append(total)
-            self._volume = (ys, [v / total for v in vol])
-        ys, vol = self._volume
-        for y, v in zip(ys, vol):
-            if v >= level:
-                return y if level > 0 else self.y_inner_bot
+        if level <= 0:
+            return self.y_inner_bot
+        for y, fraction in self._volume_table:
+            if fraction >= level:
+                return y
         return self.y_full
 
+    @cached_property
+    def _volume_table(self):
+        """(y, fraction of total volume below y) going up from the bottom,
+        treating the vessel as round so volume grows with width squared."""
+        step, y, total, rows = 0.05, self.y_inner_bot, 0.0, []
+        while y > self.y_full:
+            total += max(self.half_width(y) - self.wall, 0) ** 2 * step
+            y -= step
+            rows.append((y, total))
+        return [(y, v / total) for y, v in rows]
+
+    def head_height(self, level):
+        """Thickness of the foam head, which shrinks as the drink goes down."""
+        if not self.head or level <= 0:
+            return 0.0
+        liquid_h = self.y_inner_bot - self.level_y(level)
+        return min(self.head_min + self.head_gain * level, max(liquid_h * 0.6, 0.6))
+
     def liquid_colour(self, t, theme):
+        """Colour of the drink, t going from 0 at the top to 1 at the bottom."""
         return mix(self.liquid_top, self.liquid_bot, t)
 
     def back(self, px, x, y, level, theme):
-        return px
-
-    def liquid_extra(self, px, x, y, level, theme, yl):
+        """Hook for things drawn behind the glass, such as steam."""
         return px
 
     def front(self, px, x, y, level, theme):
+        """Hook for things drawn over the glass, such as a label."""
         return px
 
     def sample(self, x, y, level, theme):
-        th = THEME[theme]
-        px = self.back((0.0, 0.0, 0.0, 0.0), x, y, level, theme)
+        px = self.back(CLEAR, x, y, level, theme)
         if self.inside_inner(x, y):
-            px = over4(px, th["empty"])
-            yl = self.level_y(level)
-            liquid_h = self.y_inner_bot - yl
-            hh = 0.0
-            if self.head and level > 0:
-                hh = min(self.head_min + self.head_gain * level, max(liquid_h * 0.6, 0.6))
-
-            if self.lace:
-                for mark in (0.8, 0.6, 0.4, 0.2):
-                    if level < mark - 0.04:
-                        ym = self.level_y(mark)
-                        if abs(y - ym) < 0.35 and int((x + mark * 7) * 1.4) % 3:
-                            px = over4(px, th["lace"])
-
-            if level > 0 and y >= yl:
-                if y < yl + hh:
-                    px = over(px, self.head, 1.0)
-                else:
-                    t = (y - (yl + hh)) / max(self.y_inner_bot - (yl + hh), 0.01)
-                    c = self.liquid_colour(t, theme)
-                    for bx, by, br in self.bubbles:
-                        if by > yl + hh + br and (x - bx) ** 2 + (y - by) ** 2 <= br * br:
-                            c = self.bubble
-                    px = over(px, c, self.liquid_alpha[theme])
-                    if self.surface and y < yl + 0.9:
-                        px = over4(px, self.surface[theme])
-
-            px = self.liquid_extra(px, x, y, level, theme, yl)
-
-            if self.shine:
-                sx = self.cx - self.half_width(y) + self.wall + 1.3
-                start = self.shine_from if self.shine_from is not None else self.y_top + 3
-                if start < y < self.y_inner_bot - 2 and abs(x - sx) < 0.45:
-                    px = over4(px, th["shine"])
+            px = self.draw_inside(px, x, y, level, theme)
         elif self.inside_outer(x, y) or self.in_handle(x, y):
-            px = over4(px, th["outline"])
+            px = over_rgba(px, THEME[theme]["outline"])
         return self.front(px, x, y, level, theme)
+
+    def draw_inside(self, px, x, y, level, theme):
+        th = THEME[theme]
+        px = over_rgba(px, th["empty"])
+        if self.lace:
+            px = self.draw_lacing(px, x, y, level, th)
+        if level > 0 and y >= self.level_y(level):
+            px = self.draw_drink(px, x, y, level, theme)
+        if self.shine:
+            px = self.draw_shine(px, x, y, th)
+        return px
+
+    def draw_lacing(self, px, x, y, level, th):
+        """Dotted rings of foam left on the glass at each fifth drunk."""
+        for mark in (0.8, 0.6, 0.4, 0.2):
+            if level < mark - 0.04 and abs(y - self.level_y(mark)) < 0.35:
+                if int((x + mark * 7) * 1.4) % 3:  # gaps between the dots
+                    px = over_rgba(px, th["lace"])
+        return px
+
+    def draw_drink(self, px, x, y, level, theme):
+        surface_y = self.level_y(level)
+        head_bottom = surface_y + self.head_height(level)
+        if y < head_bottom:
+            return over(px, self.head, 1.0)
+
+        t = (y - head_bottom) / max(self.y_inner_bot - head_bottom, 0.01)
+        colour = self.liquid_colour(t, theme)
+        for bx, by, br in self.bubbles:
+            if by > head_bottom + br and (x - bx) ** 2 + (y - by) ** 2 <= br * br:
+                colour = self.bubble
+        px = over(px, colour, self.liquid_alpha[theme])
+        if self.surface and y < surface_y + 0.9:
+            px = over_rgba(px, self.surface[theme])
+        return px
+
+    def draw_shine(self, px, x, y, th):
+        """A highlight running down the left of the glass."""
+        start = self.shine_from if self.shine_from is not None else self.y_top + 3
+        shine_x = self.cx - self.half_width(y) + self.wall + 1.3
+        if start < y < self.y_inner_bot - 2 and abs(x - shine_x) < 0.45:
+            px = over_rgba(px, th["shine"])
+        return px
 
 
 class Pint(Glass):
@@ -343,6 +371,11 @@ class Tea(Glass):
 
 # ---------------------------------------------------------------- smokes
 
+ASH, ASH_DARK = (0.62, 0.60, 0.58), (0.42, 0.40, 0.38)
+EMBER_EDGE, EMBER_CORE = (0.98, 0.80, 0.35), (0.92, 0.22, 0.06)
+STUBBED = (0.18, 0.14, 0.12)
+
+
 class Cig:
     """A cigarette lying flat that burns down from the right."""
     W, H = 60, 28
@@ -404,23 +437,26 @@ class Cig:
         if level > 0:
             px = self.smoke(px, x, y, level, th)
         if self.inside(x, y, level, grow=0.8):
-            px = over4(px, th["edge"])
+            px = over_rgba(px, th["edge"])
         if self.inside(x, y, level):
-            xb = self.burn_x(level)
-            if x < self.x0 + self.tip_len:
-                c = self.tip_colour(x, y)
-            elif level > 0 and x > xb + 0.3:
-                c = (0.42, 0.40, 0.38) if speck(x, y, 1.6, 7, 0.35) else (0.62, 0.60, 0.58)  # ash
-            elif level > 0 and x > xb - 1.2:
-                c = mix((0.98, 0.80, 0.35), (0.92, 0.22, 0.06), (x - (xb - 1.2)) / 1.5)  # ember
-            elif level <= 0 and x > xb - 1.0:
-                c = (0.18, 0.14, 0.12)  # stubbed out
-            else:
-                c = self.paper_colour(x, y)
+            # Lit from above: darker along the underside, a touch lighter on top.
             k = (y - self.cy) / self.radius(x)
-            c = shade(c, 1.0 - 0.22 * max(0.0, k) + 0.06 * max(0.0, -k))
-            px = over(px, c, 1.0)
+            colour = shade(self.body_colour(x, y, level), 1.0 - 0.22 * max(0.0, k) + 0.06 * max(0.0, -k))
+            px = over(px, colour, 1.0)
         return px
+
+    def body_colour(self, x, y, level):
+        """Colour along the body, from the tip at the left to the ash at the right."""
+        burn = self.burn_x(level)
+        if x < self.x0 + self.tip_len:
+            return self.tip_colour(x, y)
+        if level <= 0:
+            return STUBBED if x > burn - 1.0 else self.paper_colour(x, y)
+        if x > burn + 0.3:
+            return ASH_DARK if speck(x, y, 1.6, 7, 0.35) else ASH
+        if x > burn - 1.2:
+            return mix(EMBER_EDGE, EMBER_CORE, (x - (burn - 1.2)) / 1.5)
+        return self.paper_colour(x, y)
 
 
 class Herb(Cig):
@@ -497,31 +533,44 @@ def write_png(path, rows, w, h, dpi=144):
         f.write(chunk(b"IEND", b""))
 
 
+def pad_to_square(rows, w, h):
+    """Centre an icon on a transparent square canvas, since trays show icons
+    in a square (macOS forces 16x16 points). Returns (rows, size)."""
+    size = max(w, h)
+    left, top = (size - w) // 2, (size - h) // 2
+    blank = bytes(size * 4)
+    sides = bytes(left * 4), bytes((size - w - left) * 4)
+    middle = [sides[0] + row + sides[1] for row in rows]
+    return [blank] * top + middle + [blank] * (size - h - top), size
+
+
 def render_set(job):
+    """Render all 101 levels of one style for one theme."""
     style, theme, out = job
     s = STYLES[style]
     d = os.path.join(out, style, theme)
     os.makedirs(d, exist_ok=True)
     for pct in range(101):
-        write_png(os.path.join(d, f"{pct:03d}.png"), render(style, pct / 100, theme), s.W, s.H)
-    with open(os.path.join(out, style, "size"), "w") as f:
-        f.write(f"{s.W // 2} {s.H // 2}\n")
-    return style, theme
+        rows, size = pad_to_square(render(style, pct / 100, theme), s.W, s.H)
+        write_png(os.path.join(d, f"{pct:03d}.png"), rows, size, size)
 
 
-def preview(path, styles, scale=3):
-    levels = [100, 75, 50, 25, 10, 0]
-    bgs = {"dark": (40, 40, 42), "light": (236, 236, 236)}
+PREVIEW_BACKGROUNDS = {"dark": (40, 40, 42), "light": (236, 236, 236)}
+
+
+def preview(path, styles, themes=("dark", "light"), levels=(100, 75, 50, 25, 10, 0), scale=3):
+    """Write a contact sheet: one row per style and theme, one icon per level,
+    enlarged `scale` times on a menu-bar-coloured background."""
     pad = 8
-    rows_spec = [(st, th) for st in styles for th in bgs]
+    rows_spec = [(st, th) for st in styles for th in themes]
     sheet_w = pad + max(len(levels) * (STYLES[st].W * scale + pad) for st in styles)
-    sheet_h = pad + sum(STYLES[st].H * scale + pad for st, _ in rows_spec)
-    px = []
     jobs = [(st, lv / 100, th) for st, th in rows_spec for lv in levels]
     with Pool() as pool:
         icons = iter(pool.starmap(render, jobs))
+
+    sheet = []
     for st, th in rows_spec:
-        s, bg = STYLES[st], bgs[th]
+        s, bg = STYLES[st], PREVIEW_BACKGROUNDS[th]
         band = [[bg] * sheet_w for _ in range(s.H * scale + pad)]
         for li in range(len(levels)):
             icon = next(icons)
@@ -535,9 +584,11 @@ def preview(path, styles, scale=3):
                         line = band[pad // 2 + j * scale + dy]
                         for dx in range(scale):
                             line[ox + i * scale + dx] = c
-        px.extend(band)
-    px.extend([[(0, 0, 0)] * sheet_w for _ in range(sheet_h - len(px))])
-    write_png(path, [bytes(v for c in line for v in (*c, 255)) for line in px], sheet_w, len(px), dpi=72)
+        sheet.extend(band)
+    write_png(path, [bytes(v for c in line for v in (*c, 255)) for line in sheet], sheet_w, len(sheet), dpi=72)
+
+
+DEFAULT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "icons")
 
 
 def main(argv):
@@ -546,12 +597,11 @@ def main(argv):
         preview(argv[1], styles)
         print(f"preview of {', '.join(styles)} written to {argv[1]}")
         return
-    out = argv[0] if argv else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "icons")
+    out = argv[0] if argv else DEFAULT_OUT
     jobs = [(st, th, out) for st in STYLES for th in THEME]
     with Pool() as pool:
-        for style, theme in pool.imap_unordered(render_set, jobs):
-            pass
-    print(f"rendered {len(STYLES)} styles x 2 themes x 101 levels into {os.path.abspath(out)}")
+        pool.map(render_set, jobs)
+    print(f"rendered {len(STYLES)} styles x {len(THEME)} themes x 101 levels into {os.path.abspath(out)}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,100 @@
+{
+  "name": "Claude Pint",
+  "tagline": "Your Claude 5-hour usage limit as a pint going down, in your menu bar or system tray.",
+  "kofi": "your-kofi-username",
+  "styles": [
+    {
+      "id": "pint",
+      "name": "Pint",
+      "description": "Nonic pint of amber bitter with a cream head",
+      "next": "Next pint at",
+      "fresh": "Fresh pint",
+      "low": "Last orders!"
+    },
+    {
+      "id": "stout",
+      "name": "Stout",
+      "description": "Tulip pint of stout: near-black, ruby glow, thick creamy head",
+      "next": "Next pint at",
+      "fresh": "Fresh pint",
+      "low": "Last orders!"
+    },
+    {
+      "id": "spirit",
+      "name": "Spirit",
+      "description": "Bottle of whisky whose label hides half the level as it passes",
+      "next": "Next dram at",
+      "fresh": "Fresh bottle",
+      "low": "Last orders!"
+    },
+    {
+      "id": "coffee",
+      "name": "Coffee",
+      "description": "Black coffee in a clear glass cup, steaming",
+      "next": "Fresh pot at",
+      "fresh": "Fresh pot",
+      "low": "Last drop!"
+    },
+    {
+      "id": "tea",
+      "name": "Tea",
+      "description": "Mug of milky builder's tea",
+      "next": "Kettle's on at",
+      "fresh": "Fresh brew",
+      "low": "Last sip!"
+    },
+    {
+      "id": "cig",
+      "name": "Cig",
+      "description": "Cigarette burning down to the filter",
+      "next": "Next one at",
+      "fresh": "Fresh one",
+      "low": "Last drag!"
+    },
+    {
+      "id": "herb",
+      "name": "Herb",
+      "description": "Cone-shaped herb with a card roach, burning down",
+      "next": "Next one at",
+      "fresh": "Fresh one",
+      "low": "Last drag!"
+    }
+  ],
+  "downloads": [
+    {
+      "os": "macOS",
+      "detail": "Apple silicon and Intel",
+      "goos": "darwin",
+      "goarch": ["arm64", "amd64"],
+      "asset": "claude-pint-macos.zip"
+    },
+    {
+      "os": "Windows",
+      "detail": "x64",
+      "goos": "windows",
+      "goarch": ["amd64"],
+      "asset": "claude-pint-windows-x64.zip"
+    },
+    {
+      "os": "Windows",
+      "detail": "ARM64",
+      "goos": "windows",
+      "goarch": ["arm64"],
+      "asset": "claude-pint-windows-arm64.zip"
+    },
+    {
+      "os": "Linux",
+      "detail": "x64",
+      "goos": "linux",
+      "goarch": ["amd64"],
+      "asset": "claude-pint-linux-x64.tar.gz"
+    },
+    {
+      "os": "Linux",
+      "detail": "ARM64",
+      "goos": "linux",
+      "goarch": ["arm64"],
+      "asset": "claude-pint-linux-arm64.tar.gz"
+    }
+  ]
+}

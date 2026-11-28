@@ -1,68 +1,105 @@
 # Claude Pint
 
-A macOS menu bar item that shows how much of your Claude 5-hour usage limit is
-left as a pint of British beer: full when the window resets, going down as you
-use it, with foam lacing left on the glass.
+A tray app for macOS, Windows and Linux that shows how much of your Claude
+5-hour usage limit is left, as a pint of British beer going down. You can
+swap the pint for a stout, a whisky, coffee, tea, a cigarette or herb.
 
-## Styles
+![Every style, from full to empty](docs/styles.png)
 
-Pick one from the menu's **Style** submenu (saved in `~/.config/claude-pint/style`):
+Not affiliated with or endorsed by Anthropic.
 
-| Style    | Looks like |
-|----------|------------|
-| `pint`   | Nonic pint of amber bitter with a cream head (default) |
-| `stout`  | Tulip pint of stout: near-black, ruby glow, thick creamy head |
-| `spirit` | Bottle of whisky with a stopper; the label on its right half hides that side of the level |
-| `coffee` | Black coffee in a clear glass cup, steaming |
-| `tea`    | Mug of milky builder's tea |
-| `cig`    | Cigarette lying flat, burning down to the filter |
-| `herb`   | Cone-shaped herb with a card roach, burning down |
+## Install
+
+Download the build for your system from the project website or the
+[releases page](../../releases), then:
+
+1. **macOS:** unzip, move *Claude Pint* to Applications, then right-click it and
+   choose *Open* the first time (the app isn't notarised by Apple).
+   **Windows:** unzip and run `claude-pint.exe` (SmartScreen: *More info > Run anyway*).
+   **Linux:** extract and run `./claude-pint`. You need a tray that supports
+   StatusNotifierItem: KDE has one, and GNOME needs the AppIndicator extension.
+2. Connect it to Claude Code by running `claude-pint setup` once, from where
+   you'll keep the program. On macOS:
+   `"/Applications/Claude Pint.app/Contents/MacOS/claude-pint" setup`
+3. Send a message in Claude Code. The icon starts full and goes down as you
+   use the limit.
+
+Click the icon for the details, to pick a **Style** or to toggle **Show
+percentage**. Windows shows the percentage in the tooltip instead.
 
 ## How it works
 
 Anthropic has no public API for the subscription 5-hour limit, but Claude Code
-passes it to your status line command (`rate_limits.five_hour`, Pro/Max plans).
+passes it (`rate_limits.five_hour`, on Pro and Max plans) to its
+[status line](https://code.claude.com/docs/en/statusline) command after every
+response. So the same program plays two roles:
 
-1. `statusline/statusline-usage.sh` is Claude Code's status line. It saves the
-   rate-limit data to `~/.claude/usage-cache.json` and prints `5h: 77% left`.
-2. `swiftbar/claude-pint.1m.sh` is a [SwiftBar](https://github.com/swiftbar/SwiftBar)
-   plugin that reads the cache every minute and shows the matching pint icon.
-3. `tools/render_icons.py` draws 101 levels of every style for light and dark
-   menu bars (stdlib Python, no dependencies). Each style is a small class:
-   glasses subclass `Glass`, smokes subclass `Cig`. Run
-   `python3 tools/render_icons.py --preview out.png [style ...]` to see a
-   contact sheet after tweaking a design, then `./install.sh` to re-render.
+```
+Claude Code ──JSON──▶ claude-pint statusline ──writes──▶ ~/.claude/usage-cache.json
+                                                                   │
+                     claude-pint (tray app) ◀──reads every 15 s────┘
+```
 
-## Install
+- `claude-pint statusline` reads Claude Code's JSON from stdin, saves the rate
+  limits to the cache, and prints a short status line (`Opus · 5h: 77% left`).
+- `claude-pint` with no arguments runs the tray app. It re-reads the cache
+  every 15 seconds and shows the icon for the percentage left.
+- `claude-pint setup` adds the `statusLine` entry to `~/.claude/settings.json`,
+  keeping your other settings and saving the old file as `settings.json.bak`.
+
+The tray only updates when Claude Code gets a response. Usage on claude.ai or
+in the desktop app counts against the same limit, but it only shows up after
+your next Claude Code message.
+
+## Project layout
+
+| Path | What it is |
+|------|------------|
+| `manifest.json` | The project in one place: the styles and their menu wording, and the download targets. The app, the release build and the website all read it. |
+| `main.go` | Entry point and subcommands. |
+| `usage.go` | The cache format, the status line command, and the percentage-left calculation. |
+| `view.go` | Works out what the tray shows from the usage. It's pure logic, so it's easy to test. |
+| `tray.go` | The tray icon and menu ([fyne.io/systray](https://github.com/fyne-io/systray)). |
+| `icons.go`, `theme_*.go` | Embedded icons, `.ico` wrapping for Windows, and dark or light detection per OS. |
+| `prefs.go`, `setup.go` | Saved menu choices, and the `setup` command. |
+| `tools/render_icons.py` | Draws every icon: 7 styles × 2 themes × 101 levels. Standard-library Python. |
+| `tools/build.py` | Builds the release downloads listed in the manifest. |
+| `tools/build_site.py`, `site/index.html` | Generates the download website from the manifest. |
+
+## Building from source
+
+You need Go (see `go.mod`) and Python 3.9 or later.
 
 ```sh
-brew install --cask swiftbar
-./install.sh
-open -a SwiftBar   # choose ~/SwiftBarPlugins as the plugin folder on first run
+python3 tools/render_icons.py   # draw the icons into icons/ (the app embeds them)
+go test ./...                   # app tests
+python3 -m unittest discover -s tools   # renderer tests
+go run .                        # run the tray app
+python3 tools/build.py          # build the release archives into dist/
 ```
 
-Make sure `~/.claude/settings.json` contains:
+To change a design, edit its class in `tools/render_icons.py` and preview it
+with `python3 tools/render_icons.py --preview out.png <style>`. To add a style,
+add a class to `STYLES` and a matching entry to `manifest.json`. A test checks
+that the two lists match.
 
-```json
-"statusLine": { "type": "command", "command": "~/.claude/statusline-usage.sh" }
-```
+## Releasing
 
-Then send a message in Claude Code to fill the first pint.
+Publish a release on GitHub with a version tag such as `v1.0.0`. The
+**Release** workflow then:
 
-## Limits
+1. builds the macOS app (universal) and the Windows and Linux builds (x64 and
+   ARM64), and attaches them to the release;
+2. regenerates the website from `manifest.json` and deploys it to GitHub Pages,
+   linking to that release.
 
-- It only updates when Claude Code gets a response. Usage on claude.ai or the
-  desktop app counts against the same limit but shows up on your next Claude
-  Code message.
-- `rate_limits` is a documented status line field, not a stable public API.
+To redeploy only the website (after editing `manifest.json`, for example), run
+the Release workflow by hand from the Actions tab.
 
-## Options
+### One-time GitHub setup
 
-From the menu: **Style** picks the icon, and **Show percentage** toggles the
-number next to it. Both are saved in `~/.config/claude-pint/`.
-
-To override them from SwiftBar's plugin environment or your shell:
-
-- `CLAUDE_PINT_STYLE=stout` forces a style.
-- `CLAUDE_PINT_SHOW_PERCENT=1` (or `0`) forces the percentage on (or off).
-- `CLAUDE_PINT_CACHE=/path` changes the cache file location.
+1. **Settings > Pages**: set *Source* to **GitHub Actions**.
+2. **Settings > Environments > github-pages**: under *Deployment branches and
+   tags*, add a tag rule `v*`. Releases deploy from their tag, and by default
+   only the main branch may deploy.
+3. Put your Ko-fi username in `manifest.json` (`"kofi"`).

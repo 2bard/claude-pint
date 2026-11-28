@@ -1,0 +1,36 @@
+# Tests and test builds on every push to main and every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Render icons
+        run: python3 tools/render_icons.py
+      - name: Test the icon renderer
+        run: python3 -m unittest discover -s tools
+      - name: Vet and test the app
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Build for Windows and Linux
+        run: python3 tools/build.py --os windows linux --skip-icons
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build the macOS app
+        run: python3 tools/build.py --os darwin
