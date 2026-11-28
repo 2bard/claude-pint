@@ -106,6 +106,9 @@ def hermite(points, y):
 
 # ---------------------------------------------------------------- glasses
 
+LACE_MARKS = (0.8, 0.6, 0.4, 0.2)  # levels where foam rings are left behind
+LACE_SLIDE = 0.35  # rings slide down at this fraction of the speed the beer drops
+
 class Glass:
     """A side-on glass or mug that empties from the top down."""
     W, H = 24, 36            # pixels, @2x
@@ -232,12 +235,34 @@ class Glass:
         return px
 
     def draw_lacing(self, px, x, y, level, th):
-        """Dotted rings of foam left on the glass at each fifth drunk."""
-        for mark in (0.8, 0.6, 0.4, 0.2):
-            if level < mark - 0.04 and abs(y - self.level_y(mark)) < 0.35:
-                if int((x + mark * 7) * 1.4) % 3:  # gaps between the dots
-                    px = over_rgba(px, th["lace"])
+        """Dotted rings of foam left on the glass at each fifth drunk. As the
+        beer keeps going down, each ring slides slowly down the glass after
+        it, thinning out and leaving short drip trails."""
+        surface = self.level_y(level)
+        rgb, alpha = th["lace"][:3], th["lace"][3]
+        for mark in LACE_MARKS:
+            if level >= mark - 0.04:
+                continue  # not drunk down this far yet
+            left_at = self.level_y(mark)
+            ring_y = left_at + LACE_SLIDE * (surface - left_at)
+            fade = 1 - 0.5 * (mark - level) / mark
+            if not int((x + mark * 7) * 1.4) % 3:
+                continue  # gaps between the dots
+            if abs(y - ring_y) < 0.35:
+                px = over(px, rgb, alpha * fade)
+            elif self.is_drip(x, mark) and ring_y - self.drip_length(ring_y - left_at) < y < ring_y:
+                px = over(px, rgb, alpha * fade * 0.45 * (y - ring_y + 2) / 2)  # fainter higher up
         return px
+
+    @staticmethod
+    def is_drip(x, mark):
+        """Whether a dot in this column trails a drip (about one in four)."""
+        return int((x + mark * 11) * 0.7) % 4 == 0
+
+    @staticmethod
+    def drip_length(slid):
+        """Drips grow as the suds slide, up to 2 px."""
+        return min(2.0, slid * 0.4)
 
     def draw_drink(self, px, x, y, level, theme):
         surface_y = self.level_y(level)
