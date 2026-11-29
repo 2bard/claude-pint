@@ -26,8 +26,9 @@ Download the build for your system from the project website or the
 
 Click the icon for the details: how much of the limit is left, when it
 resets, your pace in tokens an hour, which account it's for, and when Claude
-Code last reported. You can also pick a **Style** or toggle **Show
-percentage** there. Windows shows the percentage in the tooltip instead.
+Code last reported. You can also pick a **Style**, toggle **Show
+percentage**, or choose **Refresh now** to re-read the latest numbers
+straight away (the tray also refreshes every 15 seconds). Windows shows the percentage in the tooltip instead.
 
 ## How it works
 

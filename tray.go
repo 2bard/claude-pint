@@ -22,7 +22,7 @@ type tray struct {
 
 	status, reset, low, pace, account, updated *systray.MenuItem
 	styleItems                                 map[string]*systray.MenuItem
-	showPercent, quit                          *systray.MenuItem
+	refresh, showPercent, quit                 *systray.MenuItem
 }
 
 func runTray() {
@@ -47,6 +47,8 @@ func (t *tray) buildMenu() {
 	t.updated = disabledItem()
 	systray.AddSeparator()
 
+	t.refresh = systray.AddMenuItem("Refresh now", "Re-read the latest usage Claude Code reported")
+
 	styleMenu := systray.AddMenuItem("Style", "")
 	t.styleItems = map[string]*systray.MenuItem{}
 	for _, s := range manifest.Styles {
@@ -65,7 +67,8 @@ func disabledItem() *systray.MenuItem {
 	return item
 }
 
-// loop handles clicks and the refresh timer until Quit is chosen.
+// loop handles clicks and the refresh timer until Quit is chosen. Every
+// event, including Refresh now, ends in an update at the top of the loop.
 func (t *tray) loop() {
 	styleClicked := make(chan string)
 	for id, item := range t.styleItems {
@@ -78,6 +81,7 @@ func (t *tray) loop() {
 		t.update()
 		select {
 		case <-ticker.C:
+		case <-t.refresh.ClickedCh:
 		case id := <-styleClicked:
 			t.prefs.Style = id
 			t.savePrefs()
