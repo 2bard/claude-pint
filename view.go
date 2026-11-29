@@ -23,35 +23,45 @@ type view struct {
 	Updated string // when Claude Code last reported; empty with no data
 }
 
-// buildView describes the tray for the given usage (nil when Claude Code
-// hasn't reported anything yet) and the tokens used in the last hour.
-func buildView(u *Usage, style Style, showPercent bool, tokensLastHour int64, now time.Time) view {
-	pace := ""
-	if tokensLastHour > 0 {
-		pace = "Pace: ~" + shortCount(tokensLastHour) + " tokens an hour"
+// viewInput is everything the tray's look depends on.
+type viewInput struct {
+	Usage          *Usage // nil when Claude Code hasn't reported anything yet
+	Style          Style
+	ShowPercent    bool
+	TokensLastHour int64
+	LoggedIn       string // the account Claude Code is logged in to now; "" if unknown
+	Now            time.Time
+}
+
+// buildView describes the tray.
+func buildView(in viewInput) view {
+	u, style, now := in.Usage, in.Style, in.Now
+	v := view{}
+	if in.TokensLastHour > 0 {
+		v.Pace = "Pace: ~" + shortCount(in.TokensLastHour) + " tokens an hour"
 	}
-	if u == nil {
-		return view{
-			Level:   100,
-			Title:   "?",
-			Tooltip: "Claude Pint: no data yet",
-			Status:  "No data yet: send a message in Claude Code",
-			Pace:    pace,
+
+	// The cache holds the last account's numbers until the new one's first reply.
+	switched := u != nil && u.Account != "" && in.LoggedIn != "" && u.Account != in.LoggedIn
+	if u == nil || switched {
+		v.Level, v.Title = 100, "?"
+		v.Tooltip = "Claude Pint: no data yet"
+		v.Status = "No data yet: send a message in Claude Code"
+		if switched {
+			v.Status = "Switched account: send a message in Claude Code"
 		}
+		v.Account = accountLine(in.LoggedIn)
+		return v
 	}
 
 	left, inWindow := u.FiveHourLeft(now)
-	v := view{
-		Level:   left,
-		Tooltip: fmt.Sprintf("Claude 5-hour limit: %d%% left", left),
-		Pace:    pace,
-		Updated: "Last updated " + time.Unix(u.UpdatedAt, 0).Format("15:04"),
-	}
-	if showPercent {
+	updated := time.Unix(u.UpdatedAt, 0)
+	v.Level = left
+	v.Tooltip = fmt.Sprintf("Claude 5-hour limit: %d%% left", left)
+	v.Account = accountLine(u.Account)
+	v.Updated = fmt.Sprintf("Last updated %s (%s)", updated.Format("15:04"), ago(now.Sub(updated)))
+	if in.ShowPercent {
 		v.Title = fmt.Sprintf("%d%%", left)
-	}
-	if u.Account != "" {
-		v.Account = "Account: " + u.Account
 	}
 
 	if !inWindow {
@@ -65,6 +75,25 @@ func buildView(u *Usage, style Style, showPercent bool, tokensLastHour int64, no
 		v.Low = style.Low
 	}
 	return v
+}
+
+func accountLine(account string) string {
+	if account == "" {
+		return ""
+	}
+	return "Account: " + account
+}
+
+// ago says how long ago something was: "just now", "12 min ago", "2h 05m ago".
+func ago(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%d min ago", int(d.Minutes()))
+	default:
+		return hoursMinutes(d) + " ago"
+	}
 }
 
 // shortCount formats a count the way people say it: 950, 12k, 1.4M.

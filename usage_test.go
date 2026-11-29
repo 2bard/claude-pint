@@ -108,3 +108,20 @@ func TestClaudeAccount(t *testing.T) {
 		})
 	}
 }
+
+func TestAccountWatcherSeesSwitches(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".claude.json")
+	w := &accountWatcher{path: path}
+	if got := w.current(); got != "" {
+		t.Errorf("no file: %q", got)
+	}
+	os.WriteFile(path, []byte(`{"oauthAccount":{"emailAddress":"a@example.com"}}`), 0o644)
+	if got := w.current(); got != "a@example.com" {
+		t.Errorf("got %q", got)
+	}
+	os.WriteFile(path, []byte(`{"oauthAccount":{"emailAddress":"b@example.com"}}`), 0o644)
+	os.Chtimes(path, time.Now(), time.Now().Add(time.Second)) // a later modification time
+	if got := w.current(); got != "b@example.com" {
+		t.Errorf("after /login: %q", got)
+	}
+}

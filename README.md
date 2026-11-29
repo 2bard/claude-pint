@@ -28,7 +28,8 @@ Click the icon for the details: how much of the limit is left, when it
 resets, your pace in tokens an hour, which account it's for, and when Claude
 Code last reported. You can also pick a **Style**, toggle **Show
 percentage**, or choose **Refresh now** to re-read the latest numbers
-straight away (the tray also refreshes every 15 seconds). Windows shows the percentage in the tooltip instead.
+straight away (the tray also checks every 5 seconds, and whenever you
+open the menu). Windows shows the percentage in the tooltip instead.
 
 ## How it works
 
@@ -40,7 +41,7 @@ response. So the same program plays two roles:
 ```
 Claude Code --JSON--> claude-pint statusline --writes--> ~/.claude/usage-cache.json
                                                                    |
-                     claude-pint (tray app) <--reads every 15s-----+
+                     claude-pint (tray app) <--reads every 5s------+
 ```
 
 - `claude-pint statusline` reads Claude Code's JSON from stdin, saves the rate
@@ -48,7 +49,10 @@ Claude Code --JSON--> claude-pint statusline --writes--> ~/.claude/usage-cache.j
   `~/.claude.json`, since the status line JSON doesn't say), and prints a short
   status line (`Opus · 5h: 77% left`). The tray menu shows that account.
 - `claude-pint` with no arguments runs the tray app. It re-reads the cache
-  every 15 seconds and shows the icon for the percentage left.
+  every 5 seconds and whenever its menu opens, and shows the icon for the
+  percentage left. If you switch account with `/login`, it says so until
+  the new account's first reply, rather than showing the old account's
+  numbers.
 - The pace line is the tokens Claude Code used in the last hour, across all
   sessions. The tray reads it from the usage numbers Claude Code records for
   each reply in its transcripts (`~/.claude/projects/**/*.jsonl`), and only

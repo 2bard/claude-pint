@@ -7,7 +7,7 @@ import (
 )
 
 func TestBuildViewNoData(t *testing.T) {
-	v := buildView(nil, styleByID("pint"), false, 0, now)
+	v := buildView(viewInput{Style: styleByID("pint"), Now: now})
 	if v.Level != 100 || v.Title != "?" || !strings.Contains(v.Status, "No data") {
 		t.Errorf("got %+v", v)
 	}
@@ -19,7 +19,7 @@ func TestBuildViewInWindow(t *testing.T) {
 		UpdatedAt: now.Unix(),
 		Account:   "me@example.com",
 	}
-	v := buildView(u, styleByID("pint"), false, 0, now)
+	v := buildView(viewInput{Usage: u, Style: styleByID("pint"), Now: now})
 
 	if v.Account != "Account: me@example.com" {
 		t.Errorf("Account = %q", v.Account)
@@ -40,11 +40,41 @@ func TestBuildViewInWindow(t *testing.T) {
 	if v.Low != "" {
 		t.Errorf("Low = %q, want none at 77%%", v.Low)
 	}
+	if v.Updated != "Last updated "+now.Format("15:04")+" (just now)" {
+		t.Errorf("Updated = %q", v.Updated)
+	}
+}
+
+func TestBuildViewAfterAccountSwitch(t *testing.T) {
+	u := &Usage{FiveHour: &Limit{UsedPercentage: 100, ResetsAt: now.Add(time.Hour).Unix()}, Account: "old@example.com"}
+	v := buildView(viewInput{Usage: u, Style: styleByID("pint"), LoggedIn: "new@example.com", Now: now})
+
+	if v.Level != 100 || v.Title != "?" || !strings.HasPrefix(v.Status, "Switched account") {
+		t.Errorf("got %+v, want the old account's numbers set aside", v)
+	}
+	if v.Account != "Account: new@example.com" {
+		t.Errorf("Account = %q", v.Account)
+	}
+
+	same := buildView(viewInput{Usage: u, Style: styleByID("pint"), LoggedIn: "old@example.com", Now: now})
+	if same.Level != 0 {
+		t.Errorf("same account: Level = %d, want 0", same.Level)
+	}
+}
+
+func TestAgo(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		10 * time.Second: "just now", 12 * time.Minute: "12 min ago", 125 * time.Minute: "2h 05m ago",
+	} {
+		if got := ago(d); got != want {
+			t.Errorf("ago(%v) = %q, want %q", d, got, want)
+		}
+	}
 }
 
 func TestBuildViewShowPercentAndLow(t *testing.T) {
 	u := &Usage{FiveHour: &Limit{UsedPercentage: 92, ResetsAt: now.Add(time.Hour).Unix()}}
-	v := buildView(u, styleByID("cig"), true, 0, now)
+	v := buildView(viewInput{Usage: u, Style: styleByID("cig"), ShowPercent: true, Now: now})
 
 	if v.Title != "8%" {
 		t.Errorf("Title = %q, want 8%%", v.Title)
@@ -56,7 +86,7 @@ func TestBuildViewShowPercentAndLow(t *testing.T) {
 
 func TestBuildViewAfterReset(t *testing.T) {
 	u := &Usage{FiveHour: &Limit{UsedPercentage: 92, ResetsAt: now.Add(-time.Minute).Unix()}}
-	v := buildView(u, styleByID("tea"), false, 0, now)
+	v := buildView(viewInput{Usage: u, Style: styleByID("tea"), Now: now})
 
 	if v.Level != 100 || v.Reset != "" || v.Low != "" || v.Account != "" {
 		t.Errorf("got %+v, want a full, fresh view", v)
@@ -67,10 +97,10 @@ func TestBuildViewAfterReset(t *testing.T) {
 }
 
 func TestBuildViewPace(t *testing.T) {
-	if v := buildView(nil, styleByID("pint"), false, 0, now); v.Pace != "" {
+	if v := buildView(viewInput{Style: styleByID("pint"), Now: now}); v.Pace != "" {
 		t.Errorf("Pace = %q, want none with no tokens", v.Pace)
 	}
-	if v := buildView(nil, styleByID("pint"), false, 764_000, now); v.Pace != "Pace: ~764k tokens an hour" {
+	if v := buildView(viewInput{Style: styleByID("pint"), TokensLastHour: 764_000, Now: now}); v.Pace != "Pace: ~764k tokens an hour" {
 		t.Errorf("Pace = %q", v.Pace)
 	}
 }

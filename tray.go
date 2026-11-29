@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"path/filepath"
 	"time"
@@ -8,9 +9,10 @@ import (
 	"fyne.io/systray"
 )
 
-// refreshEvery is how often the tray re-reads the cache. Claude Code updates
-// it at most once per response, so this only needs to be roughly prompt.
-const refreshEvery = 15 * time.Second
+// refreshEvery is how often the tray checks for new numbers. It also checks
+// whenever its menu opens. A check is cheap, and only redraws if something
+// changed.
+const refreshEvery = 5 * time.Second
 
 // tray holds the menu items and preferences. All changes happen on the
 // goroutine running loop, so no locking is needed.
@@ -19,6 +21,8 @@ type tray struct {
 	prefsPath string
 	cachePath string
 	tokens    *tokenMeter
+	loggedIn  *accountWatcher
+	drawn     string // what's on screen, to skip redrawing the same thing
 
 	status, reset, low, pace, account, updated *systray.MenuItem
 	styleItems                                 map[string]*systray.MenuItem
@@ -30,6 +34,7 @@ func runTray() {
 		prefsPath: prefsPath(),
 		cachePath: cachePath(),
 		tokens:    newTokenMeter(filepath.Join(claudeDir(), "projects")),
+		loggedIn:  &accountWatcher{path: claudeAccountFile()},
 	}
 	t.prefs = loadPrefs(t.prefsPath)
 	systray.Run(t.buildMenu, nil)
@@ -67,8 +72,8 @@ func disabledItem() *systray.MenuItem {
 	return item
 }
 
-// loop handles clicks and the refresh timer until Quit is chosen. Every
-// event, including Refresh now, ends in an update at the top of the loop.
+// loop handles clicks, the menu opening and the refresh timer until Quit is
+// chosen. Every event ends in an update at the top of the loop.
 func (t *tray) loop() {
 	styleClicked := make(chan string)
 	for id, item := range t.styleItems {
@@ -81,7 +86,9 @@ func (t *tray) loop() {
 		t.update()
 		select {
 		case <-ticker.C:
+		case <-systray.TrayOpenedCh:
 		case <-t.refresh.ClickedCh:
+			t.drawn = "" // redraw even if nothing changed
 		case id := <-styleClicked:
 			t.prefs.Style = id
 			t.savePrefs()
@@ -118,9 +125,22 @@ func (t *tray) update() {
 	}
 	style := styleByID(t.prefs.Style)
 	now := time.Now()
-	v := buildView(usage, style, t.prefs.ShowPercent, t.tokens.lastHour(now), now)
+	v := buildView(viewInput{
+		Usage:          usage,
+		Style:          style,
+		ShowPercent:    t.prefs.ShowPercent,
+		TokensLastHour: t.tokens.lastHour(now),
+		LoggedIn:       t.loggedIn.current(),
+		Now:            now,
+	})
+	theme := systemTheme()
+	key := fmt.Sprint(v, style.ID, theme, t.prefs)
+	if key == t.drawn {
+		return
+	}
+	t.drawn = key
 
-	if icon, err := trayIcon(style.ID, systemTheme(), v.Level); err == nil {
+	if icon, err := trayIcon(style.ID, theme, v.Level); err == nil {
 		systray.SetIcon(icon)
 		fitStatusIcon()
 	} else {

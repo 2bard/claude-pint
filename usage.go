@@ -64,6 +64,25 @@ func claudeAccountFile() string {
 	return filepath.Join(home, ".claude.json")
 }
 
+// accountWatcher reports the logged-in account, re-reading .claude.json only
+// when it has changed (it's large, and the tray checks often).
+type accountWatcher struct {
+	path    string
+	modTime time.Time
+	account string
+}
+
+func (w *accountWatcher) current() string {
+	info, err := os.Stat(w.path)
+	if err != nil {
+		return ""
+	}
+	if !info.ModTime().Equal(w.modTime) {
+		w.modTime, w.account = info.ModTime(), claudeAccount(w.path)
+	}
+	return w.account
+}
+
 // claudeAccount names the account recorded in Claude Code's .claude.json: its
 // email address, or its display name if there's no email. It returns "" if it
 // can't tell.
